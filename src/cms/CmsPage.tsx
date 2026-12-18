@@ -1,0 +1,270 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { ArrowLeft, LogOut, RefreshCw, ShieldAlert } from "lucide-react";
+import type { Session } from "@supabase/supabase-js";
+import { getSupabaseClient, isSupabaseConfigured } from "../services/supabase";
+import {
+  DestinationsTab,
+  PackagesTab,
+  RegionsCitiesTab,
+} from "./CatalogTabs";
+import {
+  CompanySettingsTab,
+  IndustryTab,
+  InquiriesTab,
+  ReviewsGalleryTab,
+} from "./OperationsTabs";
+import "./cms.css";
+
+type TabId =
+  | "inquiries"
+  | "regions"
+  | "destinations"
+  | "packages"
+  | "industry"
+  | "reviews"
+  | "company";
+
+const TABS: Array<{ id: TabId; label: string }> = [
+  { id: "inquiries", label: "Inquiries" },
+  { id: "regions", label: "Wilayah & Kota" },
+  { id: "destinations", label: "Destinasi" },
+  { id: "packages", label: "Paket Trip" },
+  { id: "industry", label: "Kunjungan Industri" },
+  { id: "reviews", label: "Ulasan, Galeri & PDF" },
+  { id: "company", label: "Profil, Legal & Kontak" },
+];
+
+export default function CmsPage({
+  onDataChanged,
+}: {
+  onDataChanged: () => void;
+}) {
+  const configured = isSupabaseConfigured();
+  const [session, setSession] = useState<Session | null>(null);
+  const [checking, setChecking] = useState(configured);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [tab, setTab] = useState<TabId>("destinations");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [authError, setAuthError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    if (!configured) return;
+    const supabase = getSupabaseClient();
+    let mounted = true;
+
+    async function verifySession(nextSession: Session | null) {
+      if (!mounted) return;
+      setSession(nextSession);
+      if (!nextSession) {
+        setIsAdmin(false);
+        setChecking(false);
+        return;
+      }
+      const { data } = await supabase
+        .from("admin_users")
+        .select("role")
+        .eq("user_id", nextSession.user.id)
+        .maybeSingle();
+      if (mounted) {
+        setIsAdmin(Boolean(data));
+        setChecking(false);
+      }
+    }
+
+    supabase.auth.getSession().then(({ data }) => {
+      void verifySession(data.session);
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange(
+      (_event, nextSession) => {
+        void verifySession(nextSession);
+      },
+    );
+    return () => {
+      mounted = false;
+      listener.subscription.unsubscribe();
+    };
+  }, [configured]);
+
+  async function login(e: FormEvent) {
+    e.preventDefault();
+    setSubmitting(true);
+    setAuthError("");
+    const supabase = getSupabaseClient();
+    const { error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+    setSubmitting(false);
+    if (error) setAuthError(error.message);
+  }
+
+  async function logout() {
+    const supabase = getSupabaseClient();
+    await supabase.auth.signOut();
+    setPassword("");
+  }
+
+  function handleSaved(msg: string) {
+    setNotice(msg);
+    onDataChanged();
+  }
+
+  if (!configured) {
+    return (
+      <div className="cms-login-wrap">
+        <div className="cms-card cms-login-card">
+          <h2>Supabase belum dikonfigurasi</h2>
+          <p>
+            Isi <code>VITE_SUPABASE_URL</code> dan{" "}
+            <code>VITE_SUPABASE_ANON_KEY</code> di file <code>.env</code> untuk
+            mengaktifkan studio CMS.
+          </p>
+          <a className="cms-btn ghost" href="#/pesan-perjalanan">
+            <ArrowLeft size={15} /> Kembali ke web
+          </a>
+        </div>
+      </div>
+    );
+  }
+
+  if (checking) {
+    return (
+      <div className="cms-login-wrap">
+        <div className="cms-card cms-login-card">
+          <p>Memeriksa sesi admin…</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!session) {
+    return (
+      <div className="cms-login-wrap">
+        <div className="cms-card cms-login-card">
+          <p className="eyebrow olive" style={{ marginTop: 0 }}>
+            MEPUTRIP STUDIO
+          </p>
+          <h2 style={{ marginTop: 4 }}>Developer CMS</h2>
+          {authError && <div className="cms-alert error">{authError}</div>}
+          <form className="cms-form" onSubmit={login}>
+            <label className="cms-field">
+              Email Admin
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                autoComplete="email"
+              />
+            </label>
+            <label className="cms-field">
+              Password
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                autoComplete="current-password"
+              />
+            </label>
+            <div className="cms-actions">
+              <button className="cms-btn primary" disabled={submitting}>
+                {submitting ? "Masuk..." : "Masuk"}
+              </button>
+              <a className="cms-btn ghost" href="#/pesan-perjalanan">
+                <ArrowLeft size={15} /> Beranda
+              </a>
+            </div>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAdmin) {
+    return (
+      <div className="cms-login-wrap">
+        <div className="cms-card cms-login-card">
+          <ShieldAlert size={28} color="#b42318" />
+          <h2>Akses ditolak</h2>
+          <p>
+            Akun <strong>{session.user.email}</strong> tidak terdaftar di tabel{" "}
+            <code>admin_users</code>.
+          </p>
+          <div className="cms-actions">
+            <button className="cms-btn danger" onClick={logout}>
+              <LogOut size={15} /> Keluar
+            </button>
+            <a className="cms-btn ghost" href="#/pesan-perjalanan">
+              <ArrowLeft size={15} /> Beranda
+            </a>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="cms-shell">
+      <header className="cms-topbar">
+        <div>
+          <p className="eyebrow olive" style={{ margin: 0 }}>
+            MEPUTRIP DEVELOPER STUDIO
+          </p>
+          <h1>Content Management</h1>
+        </div>
+        <div className="cms-topbar-actions">
+          <button
+            type="button"
+            className="cms-btn ghost"
+            onClick={() => {
+              onDataChanged();
+              setNotice("Data katalog web disegarkan dari Supabase.");
+            }}
+          >
+            <RefreshCw size={15} /> Segarkan Web
+          </button>
+          <a className="cms-btn ghost" href="#/pesan-perjalanan">
+            <ArrowLeft size={15} /> Lihat Web
+          </a>
+          <button type="button" className="cms-btn danger" onClick={logout}>
+            <LogOut size={15} /> Keluar
+          </button>
+        </div>
+      </header>
+
+      {notice && (
+        <div className="cms-alert ok" role="status">
+          {notice}
+        </div>
+      )}
+
+      <nav className="cms-tabs" aria-label="Menu CMS">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            className={`cms-tab ${tab === t.id ? "active" : ""}`}
+            onClick={() => {
+              setTab(t.id);
+              setNotice("");
+            }}
+          >
+            {t.label}
+          </button>
+        ))}
+      </nav>
+
+      {tab === "inquiries" && <InquiriesTab onSaved={handleSaved} />}
+      {tab === "regions" && <RegionsCitiesTab onSaved={handleSaved} />}
+      {tab === "destinations" && <DestinationsTab onSaved={handleSaved} />}
+      {tab === "packages" && <PackagesTab onSaved={handleSaved} />}
+      {tab === "industry" && <IndustryTab onSaved={handleSaved} />}
+      {tab === "reviews" && <ReviewsGalleryTab onSaved={handleSaved} />}
+      {tab === "company" && <CompanySettingsTab onSaved={handleSaved} />}
+    </div>
+  );
+}
