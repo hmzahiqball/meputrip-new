@@ -308,7 +308,10 @@ export default function Explorer({
         {(!region || region.id === "jawa") && (
           <a
             className="text-link catalog-download"
-            href={assetUrl("/katalog/wisata-alam-pulau-jawa.pdf")}
+            href={assetUrl(
+              data.catalogPdfs?.find((pdf) => pdf.category === "nature")
+                ?.fileUrl ?? "/katalog/wisata-alam-pulau-jawa.pdf",
+            )}
             download
           >
             Unduh PDF Wisata Alam Pulau Jawa <Download size={15} />

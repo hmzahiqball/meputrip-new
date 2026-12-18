@@ -1,4 +1,9 @@
-import type { TravelData, Region, City, Destination } from "../types/travel";
+import type {
+  CoreTravelData,
+  Region,
+  City,
+  Destination,
+} from "../types/travel";
 import cityLocations from "./cityLocations.json";
 export const regions: Region[] = [
   {
@@ -308,7 +313,7 @@ export const destinations: Destination[] = entries.map(
     imageAlt: `Foto ilustrasi kategori ${category.toLowerCase()}, bukan jaminan dokumentasi ${name}`,
   }),
 );
-export const mockData: TravelData = {
+export const mockData: CoreTravelData = {
   regions,
   cities,
   destinations,

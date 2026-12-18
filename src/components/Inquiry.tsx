@@ -1,6 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { ArrowUpRight, Copy, Check, Send } from "lucide-react";
 import Modal from "./Modal";
+import { config } from "../config/site";
+import { getSupabaseClient, isSupabaseConfigured } from "../services/supabase";
+
 export default function Inquiry({
   initial,
   number,
@@ -11,15 +14,41 @@ export default function Inquiry({
   onClose: () => void;
 }) {
   const [message, setMessage] = useState(""),
-    [copied, setCopied] = useState(false);
+    [copied, setCopied] = useState(false),
+    [saved, setSaved] = useState(false);
   const validNumber = /^[1-9]\d{7,14}$/.test(number);
-  function submit(e: FormEvent<HTMLFormElement>) {
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const data = new FormData(e.currentTarget);
+    const formData = new FormData(e.currentTarget);
+    const name = String(formData.get("name") || "").trim();
+    const destination = String(formData.get("destination") || "").trim();
+    const people = Number(formData.get("people") || 1);
+    const date = String(formData.get("date") || "").trim();
+    const notes = String(formData.get("notes") || "").trim();
+
     setMessage(
-      `Halo Meputrip, saya ${String(data.get("name"))}. Saya ingin konsultasi ${String(data.get("destination"))} untuk ${String(data.get("people"))} orang, rencana ${String(data.get("date"))}. Catatan: ${String(data.get("notes")) || "-"}. Mohon informasi itinerary, biaya, dan ketersediaan.`,
+      `Halo Meputrip, saya ${name}. Saya ingin konsultasi ${destination} untuk ${people} orang, rencana ${date}. Catatan: ${notes || "-"}. Mohon informasi itinerary, biaya, dan ketersediaan.`,
     );
+
+    if (config.dataSource === "supabase" && isSupabaseConfigured()) {
+      try {
+        const supabase = getSupabaseClient();
+        const { error } = await supabase.from("inquiries").insert({
+          customer_name: name.slice(0, 80),
+          destination_or_topic: destination.slice(0, 150),
+          people_count: Math.min(500, Math.max(1, people || 1)),
+          planned_month: date,
+          notes: notes.slice(0, 1000),
+          source_page: window.location.hash || "#/",
+        });
+        if (!error) setSaved(true);
+      } catch {
+        // Non-blocking: WhatsApp / copy message flow remains usable even if insert fails.
+      }
+    }
   }
+
   return (
     <Modal title="Perjalananmu, caramu." onClose={onClose}>
       <p className="muted">
@@ -109,7 +138,9 @@ export default function Inquiry({
             </button>
           )}
           <small>
-            Formulir ini tidak menyimpan atau mengirim data.{" "}
+            {saved
+              ? "Permintaan tercatat untuk tim Meputrip. "
+              : "Formulir ini tidak menyimpan atau mengirim data secara otomatis. "}
             {validNumber
               ? "Pengiriman dilakukan sendiri melalui WhatsApp."
               : "Anda dapat menyalin pesan sebagai demo."}

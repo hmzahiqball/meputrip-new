@@ -4,11 +4,28 @@ import { Star } from "lucide-react";
 import { assetUrl } from "../utils/assetUrl";
 import type { Destination, TravelData } from "../types/travel";
 import { PhotoAttribution } from "../components/CatalogPhoto";
+
 export default function ReviewsPage({ data }: { data: TravelData }) {
-  const photos = data.destinations.filter(
-    (destination): destination is Destination & { image: string } =>
-      Boolean(destination.image),
-  );
+  const galleryItems =
+    data.documentation && data.documentation.length > 0
+      ? data.documentation
+      : data.destinations
+          .filter(
+            (destination): destination is Destination & { image: string } =>
+              Boolean(destination.image),
+          )
+          .slice(0, 6)
+          .map((d) => ({
+            id: d.id,
+            regionId: d.regionId,
+            title: d.name,
+            image: d.image,
+            imageAlt: d.imageAlt,
+            photoCredit: d.photoCredit,
+          }));
+
+  const hasRealReviews = data.testimonials.some((t) => !t.isDemo);
+
   return (
     <>
       <PageIntro
@@ -19,7 +36,11 @@ export default function ReviewsPage({ data }: { data: TravelData }) {
         description="Ruang untuk cerita, kesan, dan potret perjalanan menjelajahi Indonesia bersama Mepu."
       />
       <section className="section testimonials">
-        <p className="eyebrow olive">CERITA PERJALANAN / CONTOH PROTOTYPE</p>
+        <p className="eyebrow olive">
+          {hasRealReviews
+            ? "CERITA PERJALANAN"
+            : "CERITA PERJALANAN / CONTOH PROTOTYPE"}
+        </p>
         {data.testimonials.map((t) => (
           <Reveal as="figure" key={t.id}>
             <div className="stars" aria-label={`${t.rating} dari 5 bintang`}>
@@ -34,7 +55,7 @@ export default function ReviewsPage({ data }: { data: TravelData }) {
               <small>
                 {t.isDemo
                   ? "Ulasan dummy untuk demonstrasi tampilan, bukan ulasan pelanggan sungguhan."
-                  : "Ulasan dari sumber konten perusahaan."}
+                  : "Ulasan dari pelanggan Meputrip."}
               </small>
             </figcaption>
           </Reveal>
@@ -54,36 +75,37 @@ export default function ReviewsPage({ data }: { data: TravelData }) {
           <p className="heading-note">
             Galeri inspirasi destinasi.
             <br />
-            Foto bersumber dari katalog destinasi.
+            Foto bersumber dari katalog &amp; dokumentasi perjalanan.
           </p>
         </Reveal>
         <div className="documentation-grid">
-          {photos.slice(0, 6).map((destination) => (
-            <Reveal as="figure" key={destination.id}>
+          {galleryItems.map((item) => (
+            <Reveal as="figure" key={item.id}>
               <img
-                src={assetUrl(destination.image)}
-                alt={destination.imageAlt}
+                src={assetUrl(item.image)}
+                alt={item.imageAlt}
                 loading="lazy"
               />
               <figcaption>
-                <span className="eyebrow olive">
-                  {
-                    data.regions.find(
-                      (region) => region.id === destination.regionId,
-                    )?.name
-                  }
-                </span>
-                <h3>{destination.name}</h3>
-                {destination.photoCredit && (
+                {item.regionId && (
+                  <span className="eyebrow olive">
+                    {
+                      data.regions.find((region) => region.id === item.regionId)
+                        ?.name
+                    }
+                  </span>
+                )}
+                <h3>{item.title}</h3>
+                {item.photoCredit && (
                   <small>
-                    <PhotoAttribution credit={destination.photoCredit} />
+                    <PhotoAttribution credit={item.photoCredit} />
                   </small>
                 )}
               </figcaption>
             </Reveal>
           ))}
         </div>
-        {photos.length === 0 && (
+        {galleryItems.length === 0 && (
           <p className="empty-state">Galeri perjalanan belum tersedia.</p>
         )}
       </section>
