@@ -270,7 +270,7 @@ export function IndustryTab({ onSaved }: { onSaved: (msg: string) => void }) {
     setBusy(false);
     if (err) return setError(err.message);
     await load();
-    resetProgram();
+    setProgForm((f) => ({ ...f, isNew: false, id }));
     onSaved(`Jurusan ${payload.name} disimpan.`);
   }
 
@@ -380,7 +380,8 @@ export function IndustryTab({ onSaved }: { onSaved: (msg: string) => void }) {
         if (linkErr) throw Error(linkErr.message);
       }
       await load();
-      resetSite();
+      setSiteForm((f) => ({ ...f, isNew: false, id }));
+      setMedia((m) => ({ ...m, mediaId }));
       onSaved(`Instansi ${payload.name} disimpan.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal menyimpan instansi.");

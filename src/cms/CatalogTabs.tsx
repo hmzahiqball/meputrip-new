@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Plus, Save, Trash2 } from "lucide-react";
+import { Copy, Plus, Save, Trash2 } from "lucide-react";
 import { getSupabaseClient } from "../services/supabase";
 import MediaField, { emptyMediaState, type MediaFormState } from "./MediaField";
 import { slugifyId, upsertMediaAsset } from "./cmsApi";
@@ -178,7 +178,8 @@ export function RegionsCitiesTab({
     setBusy(false);
     if (err) return setError(err.message);
     await load();
-    resetCityForm();
+    // Stay on the saved city so it can be refined without searching again.
+    setCityForm((f) => ({ ...f, isNew: false, id }));
     onSaved(`Kota/Kawasan ${payload.name} disimpan.`);
   }
 
@@ -225,7 +226,10 @@ export function RegionsCitiesTab({
                 <input
                   value={selectedRegion.name}
                   onChange={(e) =>
-                    setSelectedRegion({ ...selectedRegion, name: e.target.value })
+                    setSelectedRegion({
+                      ...selectedRegion,
+                      name: e.target.value,
+                    })
                   }
                   required
                 />
@@ -314,7 +318,11 @@ export function RegionsCitiesTab({
           </div>
         </div>
         <div className="cms-card">
-          <h3>{cityForm.isNew ? "Tambah Kota / Kawasan" : `Edit: ${cityForm.name}`}</h3>
+          <h3>
+            {cityForm.isNew
+              ? "Tambah Kota / Kawasan"
+              : `Edit: ${cityForm.name}`}
+          </h3>
           <form className="cms-form" onSubmit={saveCity}>
             <div className="cms-form-row">
               <label className="cms-field">
@@ -607,13 +615,29 @@ export function DestinationsTab({
         : await supabase.from("destinations").update(payload).eq("id", form.id);
       if (err) throw Error(err.message);
       await load();
-      startNew();
+      // Stay on the saved item (now an existing row with its media id) so it
+      // can be refined further without searching for it again.
+      setForm((f) => ({ ...f, isNew: false, id }));
+      setMedia((m) => ({ ...m, mediaId }));
       onSaved(`Destinasi ${payload.name} disimpan.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal menyimpan.");
     } finally {
       setBusy(false);
     }
+  }
+
+  // Copy into a new unsaved draft; the photo keeps the same media asset so its
+  // credit/licence travels with it.
+  function duplicate() {
+    setForm((f) => ({
+      ...f,
+      isNew: true,
+      id: "",
+      name: `${f.name} (salinan)`,
+      is_published: false,
+      sort_order: String(items.length + 1),
+    }));
   }
 
   async function remove(id: string) {
@@ -644,7 +668,12 @@ export function DestinationsTab({
         <div className="cms-card">
           <div className="cms-actions" style={{ marginBottom: 12 }}>
             <h3 style={{ margin: 0 }}>Destinasi ({filtered.length})</h3>
-            <button type="button" className="cms-btn ghost" data-discards-form onClick={startNew}>
+            <button
+              type="button"
+              className="cms-btn ghost"
+              data-discards-form
+              onClick={startNew}
+            >
               <Plus size={15} /> Baru
             </button>
           </div>
@@ -818,6 +847,16 @@ export function DestinationsTab({
               {!form.isNew && (
                 <button
                   type="button"
+                  className="cms-btn ghost"
+                  onClick={duplicate}
+                  title="Salin jadi draft baru, lalu ubah seperlunya"
+                >
+                  <Copy size={15} /> Duplikat
+                </button>
+              )}
+              {!form.isNew && (
+                <button
+                  type="button"
                   className="cms-btn danger"
                   onClick={() => remove(form.id)}
                 >
@@ -920,7 +959,7 @@ export function PackagesTab({ onSaved }: { onSaved: (msg: string) => void }) {
   const [depDate, setDepDate] = useState("");
   const [depQuota, setDepQuota] = useState("12");
 
-  async function load() {
+  async function load(selectId?: string) {
     const [rRes, cRes, pRes] = await Promise.all([
       supabase.from("regions").select("*").order("sort_order"),
       supabase.from("cities").select("*").order("sort_order"),
@@ -938,10 +977,9 @@ export function PackagesTab({ onSaved }: { onSaved: (msg: string) => void }) {
     setCities(cRes.data ?? []);
     const list = (pRes.data as PackageDbRow[]) ?? [];
     setItems(list);
-    if (selectedPkg) {
-      const refreshed = list.find((p) => p.id === selectedPkg.id) ?? null;
-      setSelectedPkg(refreshed);
-    }
+    const target = selectId ?? selectedPkg?.id;
+    if (target) setSelectedPkg(list.find((p) => p.id === target) ?? null);
+    return list;
   }
 
   useEffect(() => {
@@ -1063,10 +1101,87 @@ export function PackagesTab({ onSaved }: { onSaved: (msg: string) => void }) {
         ? await supabase.from("packages").insert(payload)
         : await supabase.from("packages").update(payload).eq("id", form.id);
       if (err) throw Error(err.message);
-      await load();
+      // Select the saved package: a new one becomes editable (no duplicate
+      // insert on the next save) and its itinerary/fasilitas sections open.
+      await load(id);
+      setForm((f) => ({ ...f, isNew: false, id }));
+      setMedia((m) => ({ ...m, mediaId }));
       onSaved(`Paket ${payload.name} disimpan.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal menyimpan paket.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Copies the package with its itinerary and fasilitas as an unpublished
+  // draft. Departures are left out: their dates and quota are trip-specific.
+  async function duplicatePackage() {
+    if (!selectedPkg) return;
+    const src = selectedPkg;
+    const base = slugifyId(`${src.id}-salinan`);
+    let id = base;
+    for (let n = 2; items.some((p) => p.id === id); n++) id = `${base}-${n}`;
+    setBusy(true);
+    setError("");
+    try {
+      const { error: err } = await supabase.from("packages").insert({
+        id,
+        region_id: src.region_id,
+        city_id: src.city_id,
+        name: `${src.name} (salinan)`,
+        type: src.type,
+        duration_label: src.duration_label,
+        duration_days: src.duration_days,
+        duration_nights: src.duration_nights,
+        price_display: src.price_display,
+        price_amount: src.price_amount,
+        departure_summary: src.departure_summary,
+        availability_label: src.availability_label,
+        min_pax: src.min_pax,
+        max_pax: src.max_pax,
+        media_id: src.media_id,
+        fallback_image_url: src.fallback_image_url,
+        description: src.description,
+        is_featured: false,
+        is_published: false,
+        sort_order: items.length + 1,
+      });
+      if (err) throw Error(err.message);
+      const itineraries = (src.itineraries ?? []).map((it) => ({
+        package_id: id,
+        day_number: it.day_number,
+        title: it.title,
+        activities: it.activities,
+        meals: it.meals,
+        accommodation: it.accommodation,
+      }));
+      const inclusions = (src.inclusions ?? []).map((inc) => ({
+        package_id: id,
+        kind: inc.kind,
+        item_text: inc.item_text,
+        sort_order: inc.sort_order,
+      }));
+      if (itineraries.length) {
+        const { error: e2 } = await supabase
+          .from("package_itineraries")
+          .insert(itineraries);
+        if (e2) throw Error(e2.message);
+      }
+      if (inclusions.length) {
+        const { error: e3 } = await supabase
+          .from("package_inclusions")
+          .insert(inclusions);
+        if (e3) throw Error(e3.message);
+      }
+      const list = await load(id);
+      const copy = list?.find((p) => p.id === id);
+      if (copy) startEdit(copy);
+      onSaved(
+        `Paket disalin sebagai draft "${src.name} (salinan)". Jadwal keberangkatan tidak ikut disalin.`,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal menduplikat paket.");
     } finally {
       setBusy(false);
     }
@@ -1132,7 +1247,12 @@ export function PackagesTab({ onSaved }: { onSaved: (msg: string) => void }) {
         <div className="cms-card">
           <div className="cms-actions" style={{ marginBottom: 12 }}>
             <h3 style={{ margin: 0 }}>Paket Trip ({items.length})</h3>
-            <button type="button" className="cms-btn ghost" data-discards-form onClick={startNew}>
+            <button
+              type="button"
+              className="cms-btn ghost"
+              data-discards-form
+              onClick={startNew}
+            >
               <Plus size={15} /> Paket Baru
             </button>
           </div>
@@ -1305,6 +1425,17 @@ export function PackagesTab({ onSaved }: { onSaved: (msg: string) => void }) {
               {!form.isNew && (
                 <button
                   type="button"
+                  className="cms-btn ghost"
+                  disabled={busy}
+                  onClick={duplicatePackage}
+                  title="Salin paket beserta itinerary dan fasilitas sebagai draft"
+                >
+                  <Copy size={15} /> Duplikat
+                </button>
+              )}
+              {!form.isNew && (
+                <button
+                  type="button"
                   className="cms-btn danger"
                   onClick={async () => {
                     if (!confirm(`Hapus paket ${form.id}?`)) return;
@@ -1389,9 +1520,7 @@ export function PackagesTab({ onSaved }: { onSaved: (msg: string) => void }) {
                     <button
                       type="button"
                       className="cms-btn danger"
-                      onClick={() =>
-                        deleteSubRow("package_inclusions", inc.id)
-                      }
+                      onClick={() => deleteSubRow("package_inclusions", inc.id)}
                     >
                       <Trash2 size={14} />
                     </button>
@@ -1433,9 +1562,7 @@ export function PackagesTab({ onSaved }: { onSaved: (msg: string) => void }) {
                     <button
                       type="button"
                       className="cms-btn danger"
-                      onClick={() =>
-                        deleteSubRow("package_departures", dep.id)
-                      }
+                      onClick={() => deleteSubRow("package_departures", dep.id)}
                     >
                       <Trash2 size={14} />
                     </button>
