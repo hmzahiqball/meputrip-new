@@ -2,8 +2,54 @@ import { getSupabaseClient } from "../services/supabase";
 
 export const STORAGE_BUCKET = "meputrip-assets";
 
+const MAX_IMAGE_SIDE = 1600;
+const WEBP_QUALITY = 0.82;
+
+/**
+ * Shrinks a photo in the browser before upload: longest side ≤ 1600 px,
+ * re-encoded as WebP. A 5–8 MB phone photo usually ends up at 150–300 KB, which
+ * is what visitors on slow phones download. Returns the original file when it
+ * is not a JPEG/PNG/WebP, when the browser cannot encode WebP, or when the
+ * result would not be smaller.
+ */
+export async function optimizeImage(file: File): Promise<File> {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return file;
+  try {
+    const bitmap = await createImageBitmap(file, {
+      imageOrientation: "from-image",
+    });
+    const scale = Math.min(
+      1,
+      MAX_IMAGE_SIDE / Math.max(bitmap.width, bitmap.height),
+    );
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas
+      .getContext("2d")
+      ?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/webp", WEBP_QUALITY),
+    );
+    if (!blob || blob.type !== "image/webp" || blob.size >= file.size)
+      return file;
+    return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".webp", {
+      type: "image/webp",
+    });
+  } catch {
+    return file;
+  }
+}
+
+export function formatBytes(bytes: number) {
+  return bytes >= 1024 * 1024
+    ? `${(bytes / 1024 / 1024).toFixed(1)} MB`
+    : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
 export async function uploadToStorage(
-  file: File,
+  original: File,
   folder:
     | "destinations"
     | "packages"
@@ -12,8 +58,18 @@ export async function uploadToStorage(
     | "pdfs"
     | "testimonials"
     | "legal",
-): Promise<{ publicUrl: string; storagePath: string }> {
+): Promise<{
+  publicUrl: string;
+  storagePath: string;
+  originalSize: number;
+  finalSize: number;
+}> {
   const supabase = getSupabaseClient();
+  // Legal scans and PDFs keep full resolution so they stay legible.
+  const file =
+    folder === "legal" || folder === "pdfs"
+      ? original
+      : await optimizeImage(original);
   const safeName = file.name
     .toLowerCase()
     .replace(/[^a-z0-9.\-_]+/g, "-")
@@ -32,7 +88,12 @@ export async function uploadToStorage(
     .from(STORAGE_BUCKET)
     .getPublicUrl(storagePath);
 
-  return { publicUrl: data.publicUrl, storagePath };
+  return {
+    publicUrl: data.publicUrl,
+    storagePath,
+    originalSize: original.size,
+    finalSize: file.size,
+  };
 }
 
 export interface MediaAssetInput {

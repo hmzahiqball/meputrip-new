@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Upload } from "lucide-react";
-import { uploadToStorage } from "./cmsApi";
+import { formatBytes, uploadToStorage } from "./cmsApi";
 import { assetUrl } from "../utils/assetUrl";
 
 export interface MediaFormState {
@@ -50,13 +50,21 @@ export default function MediaField({
 }) {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
+  const [uploadNote, setUploadNote] = useState("");
 
   async function handleFile(file: File | undefined) {
     if (!file) return;
     setUploading(true);
     setUploadError("");
+    setUploadNote("");
     try {
-      const { publicUrl, storagePath } = await uploadToStorage(file, folder);
+      const { publicUrl, storagePath, originalSize, finalSize } =
+        await uploadToStorage(file, folder);
+      setUploadNote(
+        finalSize < originalSize
+          ? `Foto dioptimalkan: ${formatBytes(originalSize)} → ${formatBytes(finalSize)}`
+          : `Terunggah (${formatBytes(finalSize)})`,
+      );
       onChange({
         ...value,
         url: publicUrl,
@@ -88,6 +96,11 @@ export default function MediaField({
         </label>
       </div>
       {uploadError && <p className="cms-alert error">{uploadError}</p>}
+      {uploadNote && (
+        <p className="cms-alert ok" role="status">
+          {uploadNote}
+        </p>
+      )}
       {value.url && accept.startsWith("image") && (
         <img
           className="cms-preview-img"
