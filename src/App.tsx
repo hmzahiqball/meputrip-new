@@ -22,7 +22,11 @@ const CmsPage = lazy(() => import("./cms/CmsPage"));
 
 export default function App() {
   const { data, error, retry } = useTravelData();
-  const { page, anchor } = usePageRoute();
+  // A new route object per hashchange: the effect below also re-runs when a
+  // link repeats the current page/anchor after the catalog map rewrote the
+  // URL with replaceState.
+  const route = usePageRoute();
+  const { page, anchor, region, city } = route;
   const [destination, setDestination] = useState<Destination | null>(null),
     [trip, setTrip] = useState<TripPackage | null>(null),
     [inquiry, setInquiry] = useState<string | null>(null);
@@ -55,7 +59,7 @@ export default function App() {
     };
     frame = requestAnimationFrame(settle);
     return () => cancelAnimationFrame(frame);
-  }, [page, anchor]);
+  }, [route]);
 
   function inquire(initial: string) {
     setTrip(null);
@@ -86,7 +90,12 @@ export default function App() {
       <Header page={page} />
       <main id="main" tabIndex={-1}>
         {page === "pesan-perjalanan" && !error && (
-          <Explorer data={data} onDetail={setDestination} />
+          <Explorer
+            data={data}
+            region={region}
+            city={city}
+            onDetail={setDestination}
+          />
         )}
         {!data && !error && page !== "pesan-perjalanan" && (
           <div className="loading-state" role="status">

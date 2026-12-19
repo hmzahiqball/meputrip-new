@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pages, parseRoute } from "./navigation";
+import { catalogHash, pages, parseRoute } from "./navigation";
 import { config } from "../config/site";
 
 describe("page navigation", () => {
@@ -41,6 +41,33 @@ describe("page navigation", () => {
     expect(parseRoute("#/pesan-perjalanan/katalog-jawa")).toEqual({
       page: "pesan-perjalanan",
       anchor: "peta-eksplorasi",
+      region: "jawa",
     });
+  });
+  it("restores the catalog map selection from the URL", () => {
+    expect(parseRoute("#/pesan-perjalanan/bali")).toEqual({
+      page: "pesan-perjalanan",
+      anchor: "peta-eksplorasi",
+      region: "bali",
+    });
+    expect(parseRoute("#/pesan-perjalanan/jawa/kota%20bandung")).toEqual({
+      page: "pesan-perjalanan",
+      anchor: "destinasi",
+      region: "jawa",
+      city: "kota bandung",
+    });
+    // Section anchors are not mistaken for islands.
+    expect(parseRoute("#/pesan-perjalanan/destinasi")).toEqual({
+      page: "pesan-perjalanan",
+      anchor: "destinasi",
+    });
+    for (const [region, city] of [
+      ["", ""],
+      ["papua", ""],
+      ["jawa", "kota bandung"],
+    ]) {
+      const route = parseRoute(catalogHash(region, city));
+      expect([route.region ?? "", route.city ?? ""]).toEqual([region, city]);
+    }
   });
 });

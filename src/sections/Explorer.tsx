@@ -1,5 +1,5 @@
 import Reveal from "../components/Reveal";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpRight,
   ArrowRight,
@@ -11,18 +11,24 @@ import {
 } from "lucide-react";
 import type { TravelData, Destination } from "../types/travel";
 import { mockData } from "../data/mock";
+import { catalogHash } from "../utils/navigation";
 import IndonesiaMap from "../components/IndonesiaMap";
 import CatalogCard from "../components/CatalogCard";
 import { assetUrl } from "../utils/assetUrl";
 export default function Explorer({
   data,
+  region: routeRegion,
+  city: routeCity,
   onDetail,
 }: {
   data: TravelData | null;
+  /** Map selection from the URL (#/pesan-perjalanan/<region>/<city>). */
+  region?: string;
+  city?: string;
   onDetail: (d: Destination) => void;
 }) {
-  const [regionId, setRegionId] = useState(""),
-    [cityId, setCityId] = useState(""),
+  const [regionId, setRegionId] = useState(routeRegion ?? ""),
+    [cityId, setCityId] = useState(routeCity ?? ""),
     [category, setCategory] = useState("Semua"),
     [showAll, setShowAll] = useState(false);
   // Hero and map render before the catalog arrives; the static region list
@@ -66,13 +72,41 @@ export default function Explorer({
             ...visible.filter((d) => d.image),
             ...visible.filter((d) => !d.image),
           ].slice(0, 6);
+  // A pasted/back-navigated map URL updates the selection. Plain section
+  // links (#/pesan-perjalanan/destinasi) carry no region and keep it.
+  useEffect(() => {
+    if (routeRegion === undefined) return;
+    setRegionId(routeRegion);
+    setCityId(routeCity ?? "");
+  }, [routeRegion, routeCity]);
+  // A shared city link scrolls to the catalog early, while it still shows the
+  // loading state; the map directory above grows once data arrives, so scroll
+  // again then to keep the catalog in view.
+  const pendingCityScroll = useRef(Boolean(routeCity));
+  useEffect(() => {
+    if (!data || !pendingCityScroll.current) return;
+    pendingCityScroll.current = false;
+    requestAnimationFrame(() =>
+      catalogRef.current?.scrollIntoView({
+        block: "start",
+        behavior: "instant",
+      }),
+    );
+  }, [data]);
+  // Mirror the selection into the URL without a hashchange: no scroll reset,
+  // no extra history entries, but refresh/back/share restore it.
+  function syncUrl(region: string, city: string) {
+    history.replaceState(history.state, "", catalogHash(region, city));
+  }
   function selectRegion(id: string) {
+    syncUrl(id, "");
     setRegionId(id);
     setCityId("");
     setCategory("Semua");
     setShowAll(false);
   }
   function selectCity(id: string) {
+    syncUrl(regionId, id);
     setCityId(id);
     setCategory("Semua");
     if (!id) return;
