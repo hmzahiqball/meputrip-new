@@ -6,6 +6,7 @@ import { slugifyId, upsertMediaAsset } from "./cmsApi";
 import { parseItinerary, parseLines } from "./bulkText";
 import ResourceEditor from "./resource/ResourceEditor";
 import { destinationsResource } from "./resource/destinations";
+import { citiesResource, regionsResource } from "./resource/places";
 import {
   mediaRowToState,
   unwrapMediaRow,
@@ -15,22 +16,12 @@ import {
 interface RegionRow {
   id: string;
   name: string;
-  tagline: string;
-  description: string;
-  sort_order: number;
-  is_published: boolean;
 }
 
 interface CityRow {
   id: string;
   region_id: string;
   name: string;
-  kind: "kota" | "kabupaten" | "kawasan" | null;
-  latitude: number | null;
-  longitude: number | null;
-  description: string | null;
-  sort_order: number;
-  is_published: boolean;
 }
 
 export function RegionsCitiesTab({
@@ -38,379 +29,22 @@ export function RegionsCitiesTab({
 }: {
   onSaved: (msg: string) => void;
 }) {
-  const supabase = getSupabaseClient();
-  const [regions, setRegions] = useState<RegionRow[]>([]);
-  const [cities, setCities] = useState<CityRow[]>([]);
-  const [selectedRegion, setSelectedRegion] = useState<RegionRow | null>(null);
-  const [cityForm, setCityForm] = useState({
-    isNew: true,
-    id: "",
-    region_id: "jawa",
-    name: "",
-    kind: "kota" as "" | "kota" | "kabupaten" | "kawasan",
-    latitude: "",
-    longitude: "",
-    description: "",
-    sort_order: "0",
-    is_published: true,
-  });
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  async function load() {
-    const [rRes, cRes] = await Promise.all([
-      supabase.from("regions").select("*").order("sort_order"),
-      supabase.from("cities").select("*").order("sort_order"),
-    ]);
-    if (rRes.error) return setError(rRes.error.message);
-    if (cRes.error) return setError(cRes.error.message);
-    setRegions(rRes.data ?? []);
-    setCities(cRes.data ?? []);
-    if (!selectedRegion && rRes.data?.[0]) setSelectedRegion(rRes.data[0]);
-  }
-
-  useEffect(() => {
-    void load();
-  }, []);
-
-  async function saveRegion(e: FormEvent) {
-    e.preventDefault();
-    if (!selectedRegion) return;
-    setBusy(true);
-    setError("");
-    const { error: err } = await supabase
-      .from("regions")
-      .update({
-        name: selectedRegion.name,
-        tagline: selectedRegion.tagline,
-        description: selectedRegion.description,
-        sort_order: selectedRegion.sort_order,
-        is_published: selectedRegion.is_published,
-      })
-      .eq("id", selectedRegion.id);
-    setBusy(false);
-    if (err) return setError(err.message);
-    await load();
-    onSaved(`Wilayah ${selectedRegion.name} disimpan.`);
-  }
-
-  function editCity(c: CityRow) {
-    setCityForm({
-      isNew: false,
-      id: c.id,
-      region_id: c.region_id,
-      name: c.name,
-      kind: c.kind ?? "",
-      latitude: c.latitude != null ? String(c.latitude) : "",
-      longitude: c.longitude != null ? String(c.longitude) : "",
-      description: c.description ?? "",
-      sort_order: String(c.sort_order),
-      is_published: c.is_published,
-    });
-  }
-
-  function resetCityForm() {
-    setCityForm({
-      isNew: true,
-      id: "",
-      region_id: selectedRegion?.id ?? "jawa",
-      name: "",
-      kind: "kota",
-      latitude: "",
-      longitude: "",
-      description: "",
-      sort_order: String(cities.length + 1),
-      is_published: true,
-    });
-  }
-
-  async function saveCity(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError("");
-    const id = (cityForm.id || slugifyId(cityForm.name)).trim();
-    const lat = cityForm.latitude.trim() ? Number(cityForm.latitude) : null;
-    const lng = cityForm.longitude.trim() ? Number(cityForm.longitude) : null;
-    const payload = {
-      id,
-      region_id: cityForm.region_id,
-      name: cityForm.name.trim(),
-      kind: cityForm.kind || null,
-      latitude: lat,
-      longitude: lng,
-      description: cityForm.description.trim() || null,
-      sort_order: Number(cityForm.sort_order) || 0,
-      is_published: cityForm.is_published,
-    };
-    const { error: err } = cityForm.isNew
-      ? await supabase.from("cities").insert(payload)
-      : await supabase.from("cities").update(payload).eq("id", cityForm.id);
-    setBusy(false);
-    if (err) return setError(err.message);
-    await load();
-    // Stay on the saved city so it can be refined without searching again.
-    setCityForm((f) => ({ ...f, isNew: false, id }));
-    onSaved(`Kota/Kawasan ${payload.name} disimpan.`);
-  }
-
-  async function deleteCity(id: string) {
-    if (!confirm(`Hapus kota ${id}?`)) return;
-    const { error: err } = await supabase.from("cities").delete().eq("id", id);
-    if (err) return setError(err.message);
-    await load();
-    resetCityForm();
-    onSaved(`Kota ${id} dihapus.`);
-  }
-
+  // Region renames show up in the city editor's options and list.
+  const [regionVersion, setRegionVersion] = useState(0);
   return (
     <div className="cms-form" style={{ gap: 24 }}>
-      {error && <div className="cms-alert error">{error}</div>}
-      <div className="cms-layout">
-        <div className="cms-card">
-          <h3>Wilayah Indonesia ({regions.length})</h3>
-          <div className="cms-list">
-            {regions.map((r) => (
-              <button
-                key={r.id}
-                type="button"
-                className={`cms-list-item ${selectedRegion?.id === r.id ? "active" : ""}`}
-                onClick={() => setSelectedRegion(r)}
-              >
-                <div>
-                  <h4>{r.name}</h4>
-                  <p>{r.tagline}</p>
-                </div>
-                <span className={`cms-badge ${r.is_published ? "" : "draft"}`}>
-                  {r.is_published ? "Publish" : "Draft"}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="cms-card">
-          <h3>Edit Wilayah</h3>
-          {selectedRegion && (
-            <form className="cms-form" onSubmit={saveRegion}>
-              <label className="cms-field">
-                Nama Wilayah (ID peta: {selectedRegion.id})
-                <input
-                  value={selectedRegion.name}
-                  onChange={(e) =>
-                    setSelectedRegion({
-                      ...selectedRegion,
-                      name: e.target.value,
-                    })
-                  }
-                  required
-                />
-              </label>
-              <label className="cms-field">
-                Tagline
-                <input
-                  value={selectedRegion.tagline}
-                  onChange={(e) =>
-                    setSelectedRegion({
-                      ...selectedRegion,
-                      tagline: e.target.value,
-                    })
-                  }
-                  required
-                />
-              </label>
-              <label className="cms-field">
-                Deskripsi
-                <textarea
-                  value={selectedRegion.description}
-                  onChange={(e) =>
-                    setSelectedRegion({
-                      ...selectedRegion,
-                      description: e.target.value,
-                    })
-                  }
-                  required
-                />
-              </label>
-              <label className="cms-checkbox">
-                <input
-                  type="checkbox"
-                  checked={selectedRegion.is_published}
-                  onChange={(e) =>
-                    setSelectedRegion({
-                      ...selectedRegion,
-                      is_published: e.target.checked,
-                    })
-                  }
-                />
-                Tampilkan di web
-              </label>
-              <div className="cms-actions">
-                <button className="cms-btn primary" disabled={busy}>
-                  <Save size={15} /> Simpan Wilayah
-                </button>
-              </div>
-            </form>
-          )}
-        </div>
-      </div>
-
-      <div className="cms-layout">
-        <div className="cms-card">
-          <div className="cms-actions" style={{ marginBottom: 12 }}>
-            <h3 style={{ margin: 0 }}>Kota & Kawasan ({cities.length})</h3>
-            <button
-              type="button"
-              className="cms-btn ghost"
-              data-discards-form
-              onClick={resetCityForm}
-            >
-              <Plus size={15} /> Kota Baru
-            </button>
-          </div>
-          <div className="cms-list">
-            {cities.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                className={`cms-list-item ${!cityForm.isNew && cityForm.id === c.id ? "active" : ""}`}
-                onClick={() => editCity(c)}
-              >
-                <div>
-                  <h4>{c.name}</h4>
-                  <p>
-                    {c.region_id} · {c.kind || "-"} ({c.id})
-                  </p>
-                </div>
-                <span className={`cms-badge ${c.is_published ? "" : "draft"}`}>
-                  {c.is_published ? "Publish" : "Draft"}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="cms-card">
-          <h3>
-            {cityForm.isNew
-              ? "Tambah Kota / Kawasan"
-              : `Edit: ${cityForm.name}`}
-          </h3>
-          <form className="cms-form" onSubmit={saveCity}>
-            <div className="cms-form-row">
-              <label className="cms-field">
-                Nama Kota / Kawasan
-                <input
-                  value={cityForm.name}
-                  onChange={(e) =>
-                    setCityForm({ ...cityForm, name: e.target.value })
-                  }
-                  required
-                />
-              </label>
-              <label className="cms-field">
-                ID Slug
-                <input
-                  value={cityForm.id}
-                  disabled={!cityForm.isNew}
-                  placeholder="otomatis dari nama"
-                  onChange={(e) =>
-                    setCityForm({ ...cityForm, id: e.target.value })
-                  }
-                />
-              </label>
-            </div>
-            <div className="cms-form-row">
-              <label className="cms-field">
-                Wilayah
-                <select
-                  value={cityForm.region_id}
-                  onChange={(e) =>
-                    setCityForm({ ...cityForm, region_id: e.target.value })
-                  }
-                >
-                  {regions.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="cms-field">
-                Jenis Lokasi
-                <select
-                  value={cityForm.kind}
-                  onChange={(e) =>
-                    setCityForm({
-                      ...cityForm,
-                      kind: e.target.value as typeof cityForm.kind,
-                    })
-                  }
-                >
-                  <option value="">(Kosong)</option>
-                  <option value="kota">Kota</option>
-                  <option value="kabupaten">Kabupaten</option>
-                  <option value="kawasan">Kawasan</option>
-                </select>
-              </label>
-            </div>
-            <div className="cms-form-row">
-              <label className="cms-field">
-                Latitude
-                <input
-                  type="number"
-                  step="any"
-                  value={cityForm.latitude}
-                  onChange={(e) =>
-                    setCityForm({ ...cityForm, latitude: e.target.value })
-                  }
-                />
-              </label>
-              <label className="cms-field">
-                Longitude
-                <input
-                  type="number"
-                  step="any"
-                  value={cityForm.longitude}
-                  onChange={(e) =>
-                    setCityForm({ ...cityForm, longitude: e.target.value })
-                  }
-                />
-              </label>
-            </div>
-            <label className="cms-field">
-              Deskripsi Kawasan
-              <textarea
-                value={cityForm.description}
-                onChange={(e) =>
-                  setCityForm({ ...cityForm, description: e.target.value })
-                }
-              />
-            </label>
-            <label className="cms-checkbox">
-              <input
-                type="checkbox"
-                checked={cityForm.is_published}
-                onChange={(e) =>
-                  setCityForm({ ...cityForm, is_published: e.target.checked })
-                }
-              />
-              Publish
-            </label>
-            <div className="cms-actions">
-              <button className="cms-btn primary" disabled={busy}>
-                <Save size={15} /> Simpan Kota
-              </button>
-              {!cityForm.isNew && (
-                <button
-                  type="button"
-                  className="cms-btn danger"
-                  onClick={() => deleteCity(cityForm.id)}
-                >
-                  <Trash2 size={15} /> Hapus
-                </button>
-              )}
-            </div>
-          </form>
-        </div>
-      </div>
+      <ResourceEditor
+        config={regionsResource}
+        onSaved={(msg) => {
+          onSaved(msg);
+          setRegionVersion((v) => v + 1);
+        }}
+      />
+      <ResourceEditor
+        config={citiesResource}
+        onSaved={onSaved}
+        reloadSignal={regionVersion}
+      />
     </div>
   );
 }

@@ -9,10 +9,12 @@ export type Payload = Record<string, unknown>;
  */
 export interface Store {
   list<T>(table: string, select: string, orderBy: string): Promise<T[]>;
-  insert(table: string, payload: Payload): Promise<void>;
+  insert(table: string, payload: Payload | Payload[]): Promise<void>;
   update(table: string, id: string, payload: Payload): Promise<void>;
   updateMany(table: string, ids: string[], patch: Payload): Promise<void>;
   remove(table: string, id: string): Promise<void>;
+  /** delete every row whose `column` equals `value` (link tables) */
+  removeWhere(table: string, column: string, value: string): Promise<void>;
   saveMedia(input: MediaAssetInput, existingId: string | null): Promise<string>;
 }
 
@@ -46,6 +48,11 @@ export const supabaseStore: Store = {
   },
   async remove(table, id) {
     check((await getSupabaseClient().from(table).delete().eq("id", id)).error);
+  },
+  async removeWhere(table, column, value) {
+    check(
+      (await getSupabaseClient().from(table).delete().eq(column, value)).error,
+    );
   },
   saveMedia: (input, existingId) => upsertMediaAsset(input, existingId),
 };

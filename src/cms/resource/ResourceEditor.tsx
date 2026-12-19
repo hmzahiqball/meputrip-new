@@ -23,7 +23,7 @@ import MediaField, {
 import { supabaseStore, type Payload, type Store } from "./store";
 import { mediaRowToState, unwrapMediaRow, type MediaRow } from "./media";
 
-export type FormValues = Record<string, string | boolean>;
+export type FormValues = Record<string, string | boolean | string[]>;
 export interface Option {
   value: string;
   label: string;
@@ -87,7 +87,7 @@ export interface ResourceConfig<R extends BaseRow, F extends FormValues, C> {
   nameField: keyof F & string;
   loadContext?: (store: Store) => Promise<C>;
   emptyForm: (ctx: C, rows: R[], filterValue: string) => F;
-  toForm: (row: R) => F;
+  toForm: (row: R, ctx: C) => F;
   slug: (form: F) => string;
   toPayload: (form: F, info: SaveInfo<R>) => Payload;
   fields: Array<Field<F, C, R> | Field<F, C, R>[]>;
@@ -110,7 +110,10 @@ export interface ResourceConfig<R extends BaseRow, F extends FormValues, C> {
     match: (row: R, value: string) => boolean;
   };
   /** completeness checklist shown per item */
-  checks?: Array<{ label: string; ok: (row: R) => boolean }>;
+  checks?: Array<{ label: string; ok: (row: R, ctx: C) => boolean }>;
+  /** false for fixed sets such as the map regions: edit only */
+  canCreate?: boolean;
+  canDelete?: boolean;
   publicUrl?: (row: R, ctx: C) => string | null;
   /** turn the current form into a new unsaved copy */
   duplicate?: (form: F, rows: R[]) => F;
@@ -141,13 +144,18 @@ export default function ResourceEditor<
   config,
   onSaved,
   store = supabaseStore,
+  reloadSignal = 0,
 }: {
   config: ResourceConfig<R, F, C>;
   onSaved: (message: string) => void;
   store?: Store;
+  /** bump to refetch rows/options (e.g. after a related tab saved) */
+  reloadSignal?: number;
 }) {
   const [rows, setRows] = useState<R[]>([]);
   const [ctx, setCtx] = useState<C | null>(null);
+  // separate flag: a config without loadContext has a null context
+  const [loaded, setLoaded] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<F | null>(null);
   const [media, setMedia] = useState<MediaFormState>(emptyMediaState());
@@ -168,13 +176,27 @@ export default function ResourceEditor<
     ]);
     setCtx(nextCtx as C);
     setRows(list);
+    setLoaded(true);
     return { ctx: nextCtx as C, list };
+  }
+
+  function openRow(row: R, c: C) {
+    setError("");
+    setEditingId(row.id);
+    setForm(config.toForm(row, c));
+    setMedia(
+      config.media?.fromRow
+        ? config.media.fromRow(row)
+        : mediaRowToState(unwrapMediaRow(row.media)),
+    );
   }
 
   useEffect(() => {
     reload()
       .then(({ ctx: c, list }) => {
-        setForm(config.emptyForm(c, list, "all"));
+        if (config.canCreate === false) {
+          if (list[0]) openRow(list[0], c);
+        } else setForm(config.emptyForm(c, list, "all"));
       })
       .catch((err: unknown) =>
         setError(err instanceof Error ? err.message : "Gagal memuat data."),
@@ -183,8 +205,18 @@ export default function ResourceEditor<
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (reloadSignal)
+      reload().catch((err: unknown) =>
+        setError(err instanceof Error ? err.message : "Gagal memuat data."),
+      );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reloadSignal]);
+
   const failing = (row: R) =>
-    (config.checks ?? []).filter((check) => !check.ok(row));
+    loaded
+      ? (config.checks ?? []).filter((check) => !check.ok(row, ctx as C))
+      : [];
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -197,12 +229,14 @@ export default function ResourceEditor<
         (!onlyIncomplete || failing(row).length > 0),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, filterValue, search, onlyIncomplete]);
+  }, [rows, ctx, loaded, filterValue, search, onlyIncomplete]);
 
-  if (!ctx && !error) return <p className="cms-card">Memuat {config.noun}…</p>;
-  if (!form || !ctx)
-    return <div className="cms-alert error">{error || "Gagal memuat."}</div>;
-  const c = ctx;
+  if (!loaded && !error)
+    return <p className="cms-card">Memuat {config.noun}…</p>;
+  if (!loaded) return <div className="cms-alert error">{error}</div>;
+  if (!form)
+    return <p className="cms-card">Belum ada {config.noun.toLowerCase()}.</p>;
+  const c = ctx as C;
   const f = form;
   const editingRow = rows.find((row) => row.id === editingId) ?? null;
   const update = (patch: Partial<F>) => setForm({ ...f, ...patch });
@@ -214,16 +248,7 @@ export default function ResourceEditor<
     setMedia(emptyMediaState());
   }
 
-  function startEdit(row: R) {
-    setError("");
-    setEditingId(row.id);
-    setForm(config.toForm(row));
-    setMedia(
-      config.media?.fromRow
-        ? config.media.fromRow(row)
-        : mediaRowToState(unwrapMediaRow(row.media)),
-    );
-  }
+  const startEdit = (row: R) => openRow(row, c);
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -477,14 +502,16 @@ export default function ResourceEditor<
             <h3 style={{ margin: 0 }}>
               {config.noun} ({visible.length})
             </h3>
-            <button
-              type="button"
-              className="cms-btn ghost"
-              data-discards-form
-              onClick={startNew}
-            >
-              <Plus size={15} /> Baru
-            </button>
+            {config.canCreate !== false && (
+              <button
+                type="button"
+                className="cms-btn ghost"
+                data-discards-form
+                onClick={startNew}
+              >
+                <Plus size={15} /> Baru
+              </button>
+            )}
           </div>
           <div className="cms-toolbar">
             {config.filter && (
@@ -696,7 +723,7 @@ export default function ResourceEditor<
                   <ExternalLink size={15} /> Lihat di situs
                 </a>
               )}
-              {editingId && (
+              {editingId && config.canDelete !== false && (
                 <button
                   type="button"
                   className="cms-btn danger"
