@@ -33,6 +33,29 @@ export interface PhotoCredit {
   license: string;
   licenseUrl: string;
 }
+export interface PackageItinerary {
+  id: string;
+  dayNumber: number;
+  title: string;
+  activities: string;
+  meals?: string;
+  accommodation?: string;
+}
+export interface PackageInclusion {
+  id: string;
+  kind: "included" | "excluded";
+  itemText: string;
+}
+export interface PackageDeparture {
+  id: string;
+  departureDate: string;
+  returnDate?: string;
+  quotaTotal: number;
+  quotaBooked: number;
+  priceOverride?: number;
+  status: "open" | "almost_full" | "full" | "cancelled";
+  notes?: string;
+}
 export interface TripPackage {
   id: string;
   regionId: string;
@@ -45,14 +68,26 @@ export interface TripPackage {
   availability: string;
   image: string;
   description: string;
+  itineraries?: PackageItinerary[];
+  inclusions?: PackageInclusion[];
+  departures?: PackageDeparture[];
+}
+export interface TestimonialMedia {
+  id: string;
+  mediaType: "image" | "video";
+  url: string;
+  caption?: string;
 }
 export interface Testimonial {
   id: string;
   name: string;
   quote: string;
   trip: string;
+  sourceLabel?: string;
+  sourceUrl?: string;
   rating: number;
   isDemo: boolean;
+  media?: TestimonialMedia[];
 }
 export interface Company {
   name: string;
@@ -63,8 +98,10 @@ export interface Company {
 export interface LegalDocument {
   id: string;
   title: string;
+  documentNumber?: string;
   status: string;
   url: string;
+  fileType?: "pdf" | "image" | "link";
 }
 export interface Contact {
   whatsapp: string;
@@ -74,7 +111,47 @@ export interface Contact {
   instagram: string;
   hours: string;
 }
-export interface TravelData {
+export interface IndustryProgram {
+  id: string;
+  name: string;
+  description: string;
+  siteIds: string[];
+}
+export interface IndustrySite {
+  id: string;
+  cityId?: string;
+  name: string;
+  location: string;
+  source?: string;
+  mapQuery?: string;
+  note?: string;
+  photoReference?: string;
+  image?: string;
+  imageAlt?: string;
+  photoCredit?: PhotoCredit;
+}
+export interface IndustryCatalogData {
+  programs: IndustryProgram[];
+  sites: Record<string, IndustrySite>;
+}
+export interface DocumentationItem {
+  id: string;
+  regionId?: string;
+  destinationId?: string;
+  title: string;
+  caption?: string;
+  image: string;
+  imageAlt: string;
+  photoCredit?: PhotoCredit;
+}
+export interface CatalogPdf {
+  id: string;
+  category: "nature" | "industry";
+  title: string;
+  fileUrl: string;
+  version: string;
+}
+export interface CoreTravelData {
   regions: Region[];
   cities: City[];
   destinations: Destination[];
@@ -83,6 +160,11 @@ export interface TravelData {
   company: Company;
   legal: LegalDocument[];
   contact: Contact;
+}
+export interface TravelData extends CoreTravelData {
+  industry?: IndustryCatalogData;
+  documentation?: DocumentationItem[];
+  catalogPdfs?: CatalogPdf[];
 }
 export interface TravelRepository {
   load(signal?: AbortSignal): Promise<TravelData>;

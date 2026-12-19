@@ -1,5 +1,11 @@
 export const config = {
   dataSource: import.meta.env.VITE_DATA_SOURCE || "mock",
+  supabaseUrl: import.meta.env.VITE_SUPABASE_URL || "",
+  supabaseAnonKey: import.meta.env.VITE_SUPABASE_ANON_KEY || "",
+  cmsRoute: (import.meta.env.VITE_CMS_ROUTE || "studio-mepu-dev").replace(
+    /^#?\/?/,
+    "",
+  ),
   publishedId: import.meta.env.VITE_SHEETS_PUBLISHED_ID || "",
   gids: {
     regions: import.meta.env.VITE_SHEETS_REGIONS_GID,

@@ -6,34 +6,77 @@ import Modal from "../components/Modal";
 import catalogs from "../data/javaCatalogs.json";
 import industry from "../data/industryLocations.json";
 import industryPhotos from "../data/industryPhotos.json";
-import type { PhotoCredit } from "../types/travel";
+import type {
+  IndustryProgram,
+  IndustrySite,
+  PhotoCredit,
+  TravelData,
+} from "../types/travel";
 import { assetUrl } from "../utils/assetUrl";
 import { mapLink } from "../utils/mapLink";
 
-interface VisitSite {
-  name: string;
-  location: string;
-  source?: string;
-  mapQuery?: string;
-  note?: string;
-  photoReference?: string;
-}
+const fallbackSites: Record<string, IndustrySite> = Object.fromEntries(
+  Object.entries(industry.sites).map(([id, s]) => {
+    const raw = s as {
+      name: string;
+      location: string;
+      source?: string;
+      mapQuery?: string;
+      note?: string;
+      photoReference?: string;
+    };
+    const photo = (
+      industryPhotos as Partial<Record<string, PhotoCredit & { image: string }>>
+    )[id];
+    return [
+      id,
+      {
+        id,
+        name: raw.name,
+        location: raw.location,
+        source: raw.source,
+        mapQuery: raw.mapQuery,
+        note: raw.note,
+        photoReference: raw.photoReference,
+        image: photo?.image,
+        imageAlt: photo?.caption ?? raw.name,
+        photoCredit: photo,
+      },
+    ];
+  }),
+);
 
-const siteIndex: Record<string, VisitSite> = industry.sites;
-const programs: Record<string, string[]> = industry.programs;
-const photos: Partial<Record<string, PhotoCredit & { image: string }>> =
-  industryPhotos;
+const fallbackPrograms: IndustryProgram[] = catalogs.industry.map((entry) => ({
+  id: entry.name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+  name: entry.name,
+  description: entry.description,
+  siteIds:
+    (industry.programs as Record<string, string[]>)[entry.name] ?? [],
+}));
 
 export default function IndustryCatalog({
+  data,
   onInquiry,
 }: {
+  data?: TravelData;
   onInquiry: (initial: string) => void;
 }) {
   const [programName, setProgramName] = useState("");
   const [siteId, setSiteId] = useState("");
-  const program = catalogs.industry.find(({ name }) => name === programName);
+
+  const programsList = data?.industry?.programs.length
+    ? data.industry.programs
+    : fallbackPrograms;
+  const siteIndex =
+    data?.industry && Object.keys(data.industry.sites).length > 0
+      ? data.industry.sites
+      : fallbackSites;
+  const pdfUrl =
+    data?.catalogPdfs?.find((pdf) => pdf.category === "industry")?.fileUrl ??
+    "/katalog/kunjungan-industri-pulau-jawa.pdf";
+
+  const program = programsList.find(({ name }) => name === programName);
   const site = siteIndex[siteId];
-  const photo = photos[siteId];
 
   return (
     <>
@@ -43,11 +86,7 @@ export default function IndustryCatalog({
             <p className="eyebrow olive">PULAU JAWA</p>
             <h1>Kunjungan Industri</h1>
           </div>
-          <a
-            className="text-link"
-            href={assetUrl("/katalog/kunjungan-industri-pulau-jawa.pdf")}
-            download
-          >
+          <a className="text-link" href={assetUrl(pdfUrl)} download>
             Unduh PDF katalog <Download size={15} />
           </a>
         </div>
@@ -59,13 +98,18 @@ export default function IndustryCatalog({
           Pilih jurusan
           <select
             value={programName}
-            onChange={(event) => setProgramName(event.target.value)}
+            onChange={(event) => {
+              setProgramName(event.target.value);
+              setSiteId("");
+            }}
           >
             <option value="">
-              Pilih salah satu dari {catalogs.industry.length} jurusan
+              Pilih salah satu dari {programsList.length} jurusan
             </option>
-            {catalogs.industry.map(({ name }) => (
-              <option key={name}>{name}</option>
+            {programsList.map(({ id, name }) => (
+              <option key={id} value={name}>
+                {name}
+              </option>
             ))}
           </select>
         </label>
@@ -78,30 +122,35 @@ export default function IndustryCatalog({
               </p>
             </div>
             <div className="destination-grid">
-              {programs[program.name].map((id) => (
-                <CatalogCard
-                  key={id}
-                  name={siteIndex[id].name}
-                  location={siteIndex[id].location}
-                  category="Kunjungan industri"
-                  image={photos[id]?.image}
-                  imageAlt={photos[id]?.caption ?? siteIndex[id].name}
-                  photoCredit={photos[id]}
-                  photoReference={siteIndex[id].photoReference}
-                  onDetail={() => setSiteId(id)}
-                />
-              ))}
+              {program.siteIds
+                .filter((id) => Boolean(siteIndex[id]))
+                .map((id) => {
+                  const item = siteIndex[id];
+                  return (
+                    <CatalogCard
+                      key={id}
+                      name={item.name}
+                      location={item.location}
+                      category="Kunjungan industri"
+                      image={item.image}
+                      imageAlt={item.imageAlt ?? item.name}
+                      photoCredit={item.photoCredit}
+                      photoReference={item.photoReference}
+                      onDetail={() => setSiteId(id)}
+                    />
+                  );
+                })}
             </div>
           </div>
         )}
       </section>
       {site && program && (
         <Modal title={site.name} onClose={() => setSiteId("")}>
-          {photo && (
+          {site.image && (
             <CatalogPhoto
-              image={photo.image}
-              alt={photo.caption ?? site.name}
-              credit={photo}
+              image={site.image}
+              alt={site.imageAlt ?? site.name}
+              credit={site.photoCredit}
             />
           )}
           <p className="eyebrow olive">{program.name}</p>

@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { assetUrl } from "../utils/assetUrl";
 import Reveal from "../components/Reveal";
+import Modal from "../components/Modal";
 import {
   ArrowUpRight,
   Route,
@@ -7,11 +9,29 @@ import {
   Users,
   MessageCircle,
   ShieldCheck,
+  FileText,
+  Image as ImageIcon,
 } from "lucide-react";
-import type { TravelData } from "../types/travel";
+import type { LegalDocument, TravelData } from "../types/travel";
 import { photos } from "../data/mock";
 import PageIntro from "../components/PageIntro";
+
+function isSafeLegalUrl(url: string): boolean {
+  return (
+    /^https:\/\//.test(url) ||
+    /^\/legalitas\/[a-z0-9][a-z0-9._-]*\.(pdf|jpg|jpeg|png|webp)$/i.test(url)
+  );
+}
+
+function isLegalImage(doc: LegalDocument): boolean {
+  return (
+    doc.fileType === "image" ||
+    /\.(jpg|jpeg|png|webp|gif)(\?.*)?$/i.test(doc.url)
+  );
+}
+
 export default function ProfilePage({ data }: { data: TravelData }) {
+  const [previewDoc, setPreviewDoc] = useState<LegalDocument | null>(null);
   const advantages = [
     {
       icon: Route,
@@ -106,30 +126,73 @@ export default function ProfilePage({ data }: { data: TravelData }) {
           <p>Identitas badan usaha dan dokumen perusahaan untuk publik.</p>
         </div>
         <div>
-          {data.legal.map((doc) => (
-            <Reveal as="article" key={doc.id}>
-              <ShieldCheck size={22} />
-              <div>
-                <h3>{doc.title}</h3>
-                <p>{doc.status}</p>
-                {(/^https:\/\//.test(doc.url) ||
-                  /^\/legalitas\/[a-z0-9][a-z0-9._-]*\.pdf$/i.test(
-                    doc.url,
-                  )) && (
-                  <a
-                    href={assetUrl(doc.url)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-link"
-                  >
-                    Lihat dokumen <ArrowUpRight size={14} />
-                  </a>
-                )}
-              </div>
-            </Reveal>
-          ))}
+          {data.legal.map((doc) => {
+            const hasFile = isSafeLegalUrl(doc.url);
+            const isImg = hasFile && isLegalImage(doc);
+            return (
+              <Reveal as="article" key={doc.id}>
+                <ShieldCheck size={22} />
+                <div>
+                  <h3>{doc.title}</h3>
+                  {doc.documentNumber && (
+                    <p className="legal-number">No. {doc.documentNumber}</p>
+                  )}
+                  <p>{doc.status}</p>
+                  {isImg && (
+                    <button
+                      type="button"
+                      className="legal-thumb-btn"
+                      onClick={() => setPreviewDoc(doc)}
+                      aria-label={`Lihat foto ${doc.title}`}
+                    >
+                      <img
+                        src={assetUrl(doc.url)}
+                        alt={doc.title}
+                        loading="lazy"
+                      />
+                      <span>
+                        <ImageIcon size={14} /> Lihat foto surat
+                      </span>
+                    </button>
+                  )}
+                  {hasFile && !isImg && (
+                    <a
+                      href={assetUrl(doc.url)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-link"
+                    >
+                      <FileText size={14} /> Lihat dokumen PDF{" "}
+                      <ArrowUpRight size={14} />
+                    </a>
+                  )}
+                </div>
+              </Reveal>
+            );
+          })}
         </div>
       </Reveal>
+      {previewDoc && (
+        <Modal title={previewDoc.title} onClose={() => setPreviewDoc(null)}>
+          <img
+            className="modal-photo"
+            src={assetUrl(previewDoc.url)}
+            alt={previewDoc.title}
+          />
+          {previewDoc.documentNumber && (
+            <p className="eyebrow olive">No. {previewDoc.documentNumber}</p>
+          )}
+          <p>{previewDoc.status}</p>
+          <a
+            href={assetUrl(previewDoc.url)}
+            target="_blank"
+            rel="noreferrer"
+            className="text-link"
+          >
+            Buka ukuran penuh <ArrowUpRight size={14} />
+          </a>
+        </Modal>
+      )}
     </>
   );
 }

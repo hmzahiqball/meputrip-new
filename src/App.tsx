@@ -18,6 +18,7 @@ import { mapLink } from "./utils/mapLink";
 import type { Destination, TripPackage } from "./types/travel";
 
 const IndustryCatalog = lazy(() => import("./sections/IndustryCatalog"));
+const CmsPage = lazy(() => import("./cms/CmsPage"));
 
 export default function App() {
   const { data, error, retry } = useTravelData();
@@ -25,12 +26,16 @@ export default function App() {
   const [destination, setDestination] = useState<Destination | null>(null),
     [trip, setTrip] = useState<TripPackage | null>(null),
     [inquiry, setInquiry] = useState<string | null>(null);
+
   useEffect(() => {
-    document.title = `${pages.find((item) => item.id === page)?.label} | Meputrip`;
+    document.title =
+      page === "__cms__"
+        ? "Studio CMS | Meputrip"
+        : `${pages.find((item) => item.id === page)?.label} | Meputrip`;
     setTrip(null);
     setDestination(null);
     setInquiry(null);
-    if (!data) return;
+    if (!data || page === "__cms__") return;
     const frame = requestAnimationFrame(() => {
       const target = anchor ? document.getElementById(anchor) : null;
       if (target)
@@ -40,11 +45,28 @@ export default function App() {
     });
     return () => cancelAnimationFrame(frame);
   }, [page, anchor, data]);
+
   function inquire(initial: string) {
     setTrip(null);
     setDestination(null);
     setInquiry(initial);
   }
+
+  if (page === "__cms__") {
+    return (
+      <Suspense
+        fallback={
+          <div className="loading-state" role="status">
+            <Compass className="loading-icon" size={40} />
+            <h1>Memuat Studio CMS…</h1>
+          </div>
+        }
+      >
+        <CmsPage onDataChanged={retry} />
+      </Suspense>
+    );
+  }
+
   return (
     <>
       <a className="skip-link" href={`#/${page}/main`}>
@@ -92,7 +114,7 @@ export default function App() {
                   </p>
                 }
               >
-                <IndustryCatalog onInquiry={inquire} />
+                <IndustryCatalog data={data} onInquiry={inquire} />
               </Suspense>
             )}
             {page === "profil-mepu" && <ProfilePage data={data} />}
@@ -160,7 +182,7 @@ export default function App() {
             alt={`Foto ilustrasi ${trip.name}`}
           />
           <p className="eyebrow olive">
-            CONTOH PAKET / {trip.type === "open" ? "OPEN TRIP" : "PRIVATE TRIP"}
+            {trip.type === "open" ? "OPEN TRIP" : "PRIVATE TRIP"}
           </p>
           <p>{trip.description}</p>
           <p className="duration">
@@ -169,10 +191,33 @@ export default function App() {
           </p>
           <p>{trip.price}</p>
           <p>{trip.departure}</p>
-          <p className="muted">
-            {trip.availability}. Foto ilustrasi. Belum ada pemesanan atau
-            pembayaran pada prototype ini.
-          </p>
+          {trip.itineraries && trip.itineraries.length > 0 && (
+            <div>
+              <h3>Itinerary</h3>
+              {trip.itineraries.map((it) => (
+                <p key={it.id}>
+                  <strong>
+                    Hari {it.dayNumber} — {it.title}:
+                  </strong>{" "}
+                  {it.activities}
+                </p>
+              ))}
+            </div>
+          )}
+          {trip.inclusions && trip.inclusions.length > 0 && (
+            <div>
+              <h3>Fasilitas</h3>
+              <ul>
+                {trip.inclusions.map((inc) => (
+                  <li key={inc.id}>
+                    {inc.kind === "included" ? "Termasuk: " : "Tidak termasuk: "}
+                    {inc.itemText}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <p className="muted">{trip.availability}</p>
           <button className="btn red" onClick={() => inquire(trip.name)}>
             Tanya detail paket <ArrowUpRight size={16} />
           </button>
