@@ -557,3 +557,24 @@
   padding: 4px 9px;
   font-size: 0.75rem;
 }
+
+.cms-diff {
+  font-family: ui-monospace, monospace;
+  font-size: 0.75rem !important;
+  overflow-wrap: anywhere;
+}
+
+.cms-badge.audit-insert {
+  background: #eef4e6;
+  color: #2f4318;
+}
+
+.cms-badge.audit-update {
+  background: #e6eefb;
+  color: #2a4a80;
+}
+
+.cms-badge.audit-delete {
+  background: #fef2f2;
+  color: #991b1b;
+}
