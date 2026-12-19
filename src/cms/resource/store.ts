@@ -11,6 +11,7 @@ export interface Store {
   list<T>(table: string, select: string, orderBy: string): Promise<T[]>;
   insert(table: string, payload: Payload | Payload[]): Promise<void>;
   update(table: string, id: string, payload: Payload): Promise<void>;
+  upsert(table: string, rows: Payload[], onConflict: string): Promise<void>;
   updateMany(table: string, ids: string[], patch: Payload): Promise<void>;
   remove(table: string, id: string): Promise<void>;
   /** delete every row whose `column` equals `value` (link tables) */
@@ -37,6 +38,12 @@ export const supabaseStore: Store = {
   async update(table, id, payload) {
     check(
       (await getSupabaseClient().from(table).update(payload).eq("id", id))
+        .error,
+    );
+  },
+  async upsert(table, rows, onConflict) {
+    check(
+      (await getSupabaseClient().from(table).upsert(rows, { onConflict }))
         .error,
     );
   },

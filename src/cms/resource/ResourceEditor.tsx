@@ -95,6 +95,7 @@ export interface ResourceConfig<R extends BaseRow, F extends FormValues, C> {
     label: string;
     folder: "destinations" | "packages" | "industry";
     altFallback: (form: F) => string;
+    showAttribution?: boolean;
     /** allow a bare URL without a media asset row (fallback_image_url) */
     allowFallback?: boolean;
     fromRow?: (row: R) => MediaFormState;
@@ -115,6 +116,15 @@ export interface ResourceConfig<R extends BaseRow, F extends FormValues, C> {
   canCreate?: boolean;
   canDelete?: boolean;
   publicUrl?: (row: R, ctx: C) => string | null;
+  /**
+   * Server-side copy of the open row (e.g. with its child rows); returns the
+   * new id to open. Takes precedence over `duplicate`.
+   */
+  copy?: (
+    row: R,
+    rows: R[],
+    store: Store,
+  ) => Promise<{ id: string; message: string }>;
   /** turn the current form into a new unsaved copy */
   duplicate?: (form: F, rows: R[]) => F;
   /** runs after the row itself is saved (e.g. link tables) */
@@ -336,7 +346,23 @@ export default function ResourceEditor<
     }
   }
 
-  function duplicate() {
+  async function duplicate() {
+    if (config.copy && editingRow) {
+      setBusy(true);
+      setError("");
+      try {
+        const copied = await config.copy(editingRow, rows, store);
+        const { list } = await reload();
+        const row = list.find((r) => r.id === copied.id);
+        if (row) openRow(row, c);
+        onSaved(copied.message);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Gagal menduplikat.");
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     if (!config.duplicate) return;
     setEditingId(null);
     setForm(config.duplicate(f, rows));
@@ -697,16 +723,18 @@ export default function ResourceEditor<
                 folder={config.media.folder}
                 value={media}
                 onChange={setMedia}
+                showAttribution={config.media.showAttribution}
               />
             )}
             <div className="cms-actions">
               <button className="cms-btn primary" disabled={busy}>
                 <Save size={15} /> Simpan {config.noun}
               </button>
-              {editingId && config.duplicate && (
+              {editingId && (config.duplicate || config.copy) && (
                 <button
                   type="button"
                   className="cms-btn ghost"
+                  disabled={busy}
                   onClick={duplicate}
                   title="Salin jadi draft baru, lalu ubah seperlunya"
                 >
@@ -735,15 +763,19 @@ export default function ResourceEditor<
               )}
             </div>
           </form>
-          {editingRow &&
-            config.extra?.(editingRow, {
-              store,
-              reload: async () => {
-                await reload();
-              },
-              onSaved,
-              setError,
-            })}
+          {editingRow && config.extra && (
+            // keyed so per-row sub-editor inputs reset when switching rows
+            <div key={editingRow.id}>
+              {config.extra(editingRow, {
+                store,
+                reload: async () => {
+                  await reload();
+                },
+                onSaved,
+                setError,
+              })}
+            </div>
+          )}
         </div>
       </div>
     </div>
