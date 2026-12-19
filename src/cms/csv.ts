@@ -1,14 +1,15 @@
 /**
  * Minimal RFC 4180 CSV: quoted fields, "" escapes, newlines inside quotes.
- * Accepts , or ; as separator (Excel in Indonesian locale writes ;).
+ * Separator is detected from the header line: comma, semicolon or tab.
  */
 export function parseCsv(text: string): string[][] {
   const source = text.replace(/^\uFEFF/, "");
   const firstLine = source.split(/\r?\n/, 1)[0] ?? "";
-  const sep =
-    (firstLine.match(/;/g)?.length ?? 0) > (firstLine.match(/,/g)?.length ?? 0)
-      ? ";"
-      : ",";
+  // Excel (id-ID) writes ";", a paste from a spreadsheet is tab-separated.
+  const count = (ch: string) => firstLine.split(ch).length - 1;
+  const sep = [",", ";", "\t"].reduce((best, ch) =>
+    count(ch) > count(best) ? ch : best,
+  );
   const rows: string[][] = [];
   let row: string[] = [];
   let field = "";

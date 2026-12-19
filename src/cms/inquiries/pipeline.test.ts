@@ -55,6 +55,13 @@ describe("csv", () => {
     ]);
   });
 
+  it("reads a tab-separated paste from a spreadsheet", () => {
+    expect(parseCsv("Nama\tKota\nCurug, Cimahi\tBandung\n")).toEqual([
+      ["Nama", "Kota"],
+      ["Curug, Cimahi", "Bandung"],
+    ]);
+  });
+
   it("detects semicolon files and skips blank lines", () => {
     expect(parseCsv("nama;kota\r\nKawah Putih;bandung\r\n\r\n")).toEqual([
       ["nama", "kota"],

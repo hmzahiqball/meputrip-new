@@ -11,11 +11,13 @@ import {
   ArrowUp,
   Copy,
   ExternalLink,
+  FileUp,
   GripVertical,
   Plus,
   Save,
   Trash2,
 } from "lucide-react";
+import CsvImport from "./CsvImport";
 import MediaField, {
   emptyMediaState,
   type MediaFormState,
@@ -176,6 +178,7 @@ export default function ResourceEditor<
   const [dragId, setDragId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [importing, setImporting] = useState(false);
   const orderBy = config.orderBy ?? "sort_order";
   const reorderable = orderBy === "sort_order";
 
@@ -522,6 +525,19 @@ export default function ResourceEditor<
   return (
     <div className="cms-form">
       {error && <div className="cms-alert error">{error}</div>}
+      {importing && (
+        <CsvImport
+          config={config}
+          ctx={c}
+          rows={rows}
+          store={store}
+          onClose={() => setImporting(false)}
+          onDone={async (message) => {
+            await reload();
+            onSaved(message);
+          }}
+        />
+      )}
       <div className="cms-layout">
         <div className="cms-card">
           <div className="cms-actions" style={{ marginBottom: 12 }}>
@@ -529,14 +545,24 @@ export default function ResourceEditor<
               {config.noun} ({visible.length})
             </h3>
             {config.canCreate !== false && (
-              <button
-                type="button"
-                className="cms-btn ghost"
-                data-discards-form
-                onClick={startNew}
-              >
-                <Plus size={15} /> Baru
-              </button>
+              <span className="cms-actions">
+                <button
+                  type="button"
+                  className="cms-btn ghost"
+                  onClick={() => setImporting((v) => !v)}
+                  title="Tambah banyak data dari CSV / Excel"
+                >
+                  <FileUp size={15} /> Impor
+                </button>
+                <button
+                  type="button"
+                  className="cms-btn ghost"
+                  data-discards-form
+                  onClick={startNew}
+                >
+                  <Plus size={15} /> Baru
+                </button>
+              </span>
             )}
           </div>
           <div className="cms-toolbar">
