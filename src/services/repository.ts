@@ -319,7 +319,9 @@ export const supabaseRepository: TravelRepository = {
       withSignal(
         supabase
           .from("testimonials")
-          .select("id, name, quote, trip_label, rating, is_demo")
+          .select(
+            "id, name, quote, trip_label, rating, is_demo, media:testimonial_media(id, media_type, url, caption, sort_order)",
+          )
           .eq("is_published", true)
           .order("sort_order", { ascending: true }),
       ),
@@ -331,7 +333,7 @@ export const supabaseRepository: TravelRepository = {
       withSignal(
         supabase
           .from("legal_documents")
-          .select("id, title, status, url")
+          .select("id, title, document_number, status, url, file_type")
           .eq("is_published", true)
           .order("sort_order", { ascending: true }),
       ),
@@ -512,22 +514,46 @@ export const supabaseRepository: TravelRepository = {
       };
     });
 
-    const testimonials = (testimonialsRes.data ?? []).map((t) => ({
-      id: t.id,
-      name: t.name,
-      quote: t.quote,
-      trip: t.trip_label,
-      rating: t.rating,
-      isDemo: t.is_demo,
-    }));
+    const testimonials = (testimonialsRes.data ?? []).map((t) => {
+      const mediaItems = (
+        (t.media as Array<{
+          id: string;
+          media_type: "image" | "video";
+          url: string;
+          caption: string | null;
+          sort_order: number;
+        }>) ?? []
+      )
+        .slice()
+        .sort((a, b) => a.sort_order - b.sort_order)
+        .map((m) => ({
+          id: m.id,
+          mediaType: m.media_type,
+          url: m.url,
+          ...(m.caption ? { caption: m.caption } : {}),
+        }));
+      return {
+        id: t.id,
+        name: t.name,
+        quote: t.quote,
+        trip: t.trip_label,
+        rating: t.rating,
+        isDemo: t.is_demo,
+        ...(mediaItems.length ? { media: mediaItems } : {}),
+      };
+    });
 
     const company = companyRes.data ?? mockData.company;
     const contact = contactRes.data ?? mockData.contact;
     const legal = (legalRes.data ?? []).map((l) => ({
       id: l.id,
       title: l.title,
+      ...(l.document_number ? { documentNumber: l.document_number } : {}),
       status: l.status,
       url: l.url,
+      ...(l.file_type
+        ? { fileType: l.file_type as "pdf" | "image" | "link" }
+        : {}),
     }));
 
     const siteMap: Record<string, IndustrySite> = {};

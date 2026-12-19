@@ -317,6 +317,20 @@ create trigger trg_testimonials_updated_at
   before update on public.testimonials
   for each row execute function public.set_updated_at();
 
+create table if not exists public.testimonial_media (
+  id uuid primary key default gen_random_uuid(),
+  testimonial_id text not null references public.testimonials(id) on update cascade on delete cascade,
+  media_type text not null default 'image' check (media_type in ('image', 'video')),
+  url text not null,
+  caption text,
+  sort_order int not null default 0,
+  created_at timestamptz not null default now(),
+  constraint testimonial_media_url_format check (url ~ '^(https://|/images/|/videos/)')
+);
+
+create index if not exists idx_testimonial_media_parent
+  on public.testimonial_media(testimonial_id, sort_order);
+
 create table if not exists public.documentation_gallery (
   id uuid primary key default gen_random_uuid(),
   region_id text references public.regions(id) on update cascade on delete set null,
@@ -385,6 +399,7 @@ create table if not exists public.legal_documents (
   document_number text,
   status text not null,
   url text not null default '',
+  file_type text not null default 'pdf' check (file_type in ('pdf', 'image', 'link')),
   is_published boolean not null default true,
   sort_order int not null default 0,
   updated_at timestamptz not null default now()
@@ -431,6 +446,7 @@ alter table public.industry_programs enable row level security;
 alter table public.industry_sites enable row level security;
 alter table public.industry_program_sites enable row level security;
 alter table public.testimonials enable row level security;
+alter table public.testimonial_media enable row level security;
 alter table public.documentation_gallery enable row level security;
 alter table public.catalog_pdfs enable row level security;
 alter table public.company_profile enable row level security;
@@ -505,6 +521,11 @@ drop policy if exists "Public read testimonials" on public.testimonials;
 drop policy if exists "Admin write testimonials" on public.testimonials;
 create policy "Public read testimonials" on public.testimonials for select using (is_published or public.is_admin());
 create policy "Admin write testimonials" on public.testimonials for all using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists "Public read testimonial_media" on public.testimonial_media;
+drop policy if exists "Admin write testimonial_media" on public.testimonial_media;
+create policy "Public read testimonial_media" on public.testimonial_media for select using (true);
+create policy "Admin write testimonial_media" on public.testimonial_media for all using (public.is_admin()) with check (public.is_admin());
 
 drop policy if exists "Public read gallery" on public.documentation_gallery;
 drop policy if exists "Admin write gallery" on public.documentation_gallery;

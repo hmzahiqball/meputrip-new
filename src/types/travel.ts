@@ -72,6 +72,12 @@ export interface TripPackage {
   inclusions?: PackageInclusion[];
   departures?: PackageDeparture[];
 }
+export interface TestimonialMedia {
+  id: string;
+  mediaType: "image" | "video";
+  url: string;
+  caption?: string;
+}
 export interface Testimonial {
   id: string;
   name: string;
@@ -79,6 +85,7 @@ export interface Testimonial {
   trip: string;
   rating: number;
   isDemo: boolean;
+  media?: TestimonialMedia[];
 }
 export interface Company {
   name: string;
@@ -89,8 +96,10 @@ export interface Company {
 export interface LegalDocument {
   id: string;
   title: string;
+  documentNumber?: string;
   status: string;
   url: string;
+  fileType?: "pdf" | "image" | "link";
 }
 export interface Contact {
   whatsapp: string;
