@@ -3,6 +3,17 @@ import { ArrowUpRight, Copy, Check, Send } from "lucide-react";
 import Modal from "./Modal";
 import { config, isSupabaseConfigured } from "../config/site";
 
+// "2026-03" → "Maret 2026"; type="month" gives YYYY-MM even where the
+// browser falls back to a plain text input, so guard the format.
+function formatMonth(value: string) {
+  const [year, month] = value.split("-").map(Number);
+  if (!year || !month) return value;
+  return new Date(year, month - 1).toLocaleDateString("id-ID", {
+    month: "long",
+    year: "numeric",
+  });
+}
+
 export default function Inquiry({
   initial,
   number,
@@ -17,7 +28,7 @@ export default function Inquiry({
     [saved, setSaved] = useState(false);
   const validNumber = /^[1-9]\d{7,14}$/.test(number);
 
-  async function submit(e: FormEvent<HTMLFormElement>) {
+  function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
     const name = String(formData.get("name") || "").trim();
@@ -26,26 +37,45 @@ export default function Inquiry({
     const date = String(formData.get("date") || "").trim();
     const notes = String(formData.get("notes") || "").trim();
 
-    setMessage(
-      `Halo Meputrip, saya ${name}. Saya ingin konsultasi ${destination} untuk ${people} orang, rencana ${date}. Catatan: ${notes || "-"}. Mohon informasi itinerary, biaya, dan ketersediaan.`,
-    );
+    const text = [
+      name ? `Halo Meputrip, saya ${name}.` : "Halo Meputrip.",
+      `Saya ingin konsultasi ${destination} untuk ${people} orang${date ? `, rencana ${formatMonth(date)}` : ""}.`,
+      notes ? `Catatan: ${notes}.` : "",
+      "Mohon informasi itinerary, biaya, dan ketersediaan.",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    setMessage(text);
+
+    // Open WhatsApp synchronously inside the submit gesture so popup blockers
+    // allow it; the preview below stays as a fallback link.
+    if (validNumber) {
+      window.open(
+        `https://wa.me/${number}?text=${encodeURIComponent(text)}`,
+        "_blank",
+        "noopener",
+      );
+    }
 
     if (config.dataSource === "supabase" && isSupabaseConfigured()) {
-      try {
-        const { getSupabaseClient } = await import("../services/supabase");
-        const supabase = getSupabaseClient();
-        const { error } = await supabase.from("inquiries").insert({
-          customer_name: name.slice(0, 80),
-          destination_or_topic: destination.slice(0, 150),
-          people_count: Math.min(500, Math.max(1, people || 1)),
-          planned_month: date,
-          notes: notes.slice(0, 1000),
-          source_page: window.location.hash || "#/",
-        });
-        if (!error) setSaved(true);
-      } catch {
-        // Non-blocking: WhatsApp / copy message flow remains usable even if insert fails.
-      }
+      // Fire-and-forget: recording the lead must never delay or block WhatsApp.
+      void import("../services/supabase")
+        .then(({ getSupabaseClient }) =>
+          getSupabaseClient()
+            .from("inquiries")
+            .insert({
+              customer_name: name.slice(0, 80),
+              destination_or_topic: destination.slice(0, 150),
+              people_count: Math.min(500, Math.max(1, people || 1)),
+              planned_month: date,
+              notes: notes.slice(0, 1000),
+              source_page: window.location.hash || "#/",
+            }),
+        )
+        .then(({ error }) => {
+          if (!error) setSaved(true);
+        })
+        .catch(() => {});
     }
   }
 
@@ -56,10 +86,9 @@ export default function Inquiry({
       </p>
       <form className="inquiry-form" onSubmit={submit}>
         <label>
-          Nama
+          Nama (opsional)
           <input
             name="name"
-            required
             maxLength={80}
             placeholder="Nama Anda"
             autoComplete="name"
@@ -88,12 +117,12 @@ export default function Inquiry({
             />
           </label>
           <label>
-            Rencana keberangkatan
-            <input name="date" type="month" required />
+            Rencana keberangkatan (opsional)
+            <input name="date" type="month" />
           </label>
         </div>
         <label>
-          Catatan
+          Catatan (opsional)
           <textarea
             name="notes"
             placeholder="Durasi, preferensi, atau kebutuhan khusus"
@@ -101,14 +130,15 @@ export default function Inquiry({
           />
         </label>
         <button className="btn red" type="submit">
-          Susun pesan konsultasi <Send size={16} />
+          {validNumber ? "Kirim lewat WhatsApp" : "Susun pesan konsultasi"}{" "}
+          <Send size={16} />
         </button>
       </form>
       {message && (
         <div className="message-preview" role="status">
           <strong>
             {validNumber
-              ? "Pesan siap dikirim"
+              ? "WhatsApp dibuka di tab baru. Belum terbuka? Klik tombol di bawah."
               : "Mode demo — kontak WhatsApp belum diatur"}
           </strong>
           <p>{message}</p>
