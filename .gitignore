@@ -7,3 +7,6 @@ dist/
 *.tsbuildinfo
 coverage/
 *.log
+
+# Local Claude Code / preview config
+.claude/
