@@ -3,6 +3,7 @@ import { Copy, Plus, Save, Trash2 } from "lucide-react";
 import { getSupabaseClient } from "../services/supabase";
 import MediaField, { emptyMediaState, type MediaFormState } from "./MediaField";
 import { slugifyId, upsertMediaAsset } from "./cmsApi";
+import { parseItinerary, parseLines } from "./bulkText";
 
 interface RegionRow {
   id: string;
@@ -958,6 +959,21 @@ export function PackagesTab({ onSaved }: { onSaved: (msg: string) => void }) {
   const [incText, setIncText] = useState("");
   const [depDate, setDepDate] = useState("");
   const [depQuota, setDepQuota] = useState("12");
+  const [bulkItin, setBulkItin] = useState("");
+  const [bulkInc, setBulkInc] = useState("");
+  const [bulkIncKind, setBulkIncKind] = useState<"included" | "excluded">(
+    "included",
+  );
+  const bulkDays = parseItinerary(bulkItin);
+  const existingInc = new Set(
+    (selectedPkg?.inclusions ?? [])
+      .filter((inc) => inc.kind === bulkIncKind)
+      .map((inc) => inc.item_text.toLowerCase()),
+  );
+  const bulkIncItems = parseLines(bulkInc);
+  const bulkIncNew = bulkIncItems.filter(
+    (item) => !existingInc.has(item.toLowerCase()),
+  );
 
   async function load(selectId?: string) {
     const [rRes, cRes, pRes] = await Promise.all([
@@ -1185,6 +1201,53 @@ export function PackagesTab({ onSaved }: { onSaved: (msg: string) => void }) {
     } finally {
       setBusy(false);
     }
+  }
+
+  // Saves every pasted day in one request; a day number that already exists
+  // is overwritten (title/activities only) after confirmation.
+  async function saveBulkItinerary() {
+    if (!selectedPkg || bulkDays.length === 0) return;
+    const replaced = bulkDays.filter((d) =>
+      (selectedPkg.itineraries ?? []).some((i) => i.day_number === d.day_number),
+    ).length;
+    if (
+      replaced &&
+      !confirm(`${replaced} hari sudah ada dan akan ditimpa. Lanjutkan?`)
+    )
+      return;
+    setBusy(true);
+    setError("");
+    const { error: err } = await supabase.from("package_itineraries").upsert(
+      bulkDays.map((d) => ({ package_id: selectedPkg.id, ...d })),
+      { onConflict: "package_id,day_number" },
+    );
+    setBusy(false);
+    if (err) return setError(err.message);
+    setBulkItin("");
+    await load();
+    onSaved(`${bulkDays.length} hari itinerary disimpan.`);
+  }
+
+  // Adds every pasted fasilitas line in one request, skipping ones the
+  // package already has for the same kind.
+  async function saveBulkInclusions() {
+    if (!selectedPkg || bulkIncNew.length === 0) return;
+    const start = selectedPkg.inclusions?.length ?? 0;
+    setBusy(true);
+    setError("");
+    const { error: err } = await supabase.from("package_inclusions").insert(
+      bulkIncNew.map((item_text, i) => ({
+        package_id: selectedPkg.id,
+        kind: bulkIncKind,
+        item_text,
+        sort_order: start + i + 1,
+      })),
+    );
+    setBusy(false);
+    if (err) return setError(err.message);
+    setBulkInc("");
+    await load();
+    onSaved(`${bulkIncNew.length} fasilitas ditambahkan.`);
   }
 
   async function addItinerary() {
@@ -1507,6 +1570,33 @@ export function PackagesTab({ onSaved }: { onSaved: (msg: string) => void }) {
                 >
                   <Plus size={14} /> Tambah / Update Hari
                 </button>
+                <details className="cms-bulk">
+                  <summary>Tempel banyak hari sekaligus</summary>
+                  <textarea
+                    rows={7}
+                    value={bulkItin}
+                    onChange={(e) => setBulkItin(e.target.value)}
+                    placeholder={
+                      "Hari 1: Kedatangan & city tour\n- Jemput di bandara\n- Check-in hotel\nHari 2: Bromo sunrise\n- Berangkat 02.00"
+                    }
+                  />
+                  {bulkDays.length > 0 && (
+                    <small>
+                      {bulkDays.length} hari terdeteksi:{" "}
+                      {bulkDays
+                        .map((d) => `H${d.day_number} ${d.title}`)
+                        .join(" · ")}
+                    </small>
+                  )}
+                  <button
+                    type="button"
+                    className="cms-btn olive"
+                    disabled={busy || bulkDays.length === 0}
+                    onClick={saveBulkItinerary}
+                  >
+                    <Save size={14} /> Simpan {bulkDays.length || ""} hari
+                  </button>
+                </details>
               </div>
 
               <div className="cms-subbox">
@@ -1549,6 +1639,41 @@ export function PackagesTab({ onSaved }: { onSaved: (msg: string) => void }) {
                 >
                   <Plus size={14} /> Tambah Fasilitas
                 </button>
+                <details className="cms-bulk">
+                  <summary>Tempel banyak fasilitas sekaligus</summary>
+                  <select
+                    value={bulkIncKind}
+                    onChange={(e) =>
+                      setBulkIncKind(e.target.value as "included" | "excluded")
+                    }
+                  >
+                    <option value="included">Termasuk (Included)</option>
+                    <option value="excluded">Tidak Termasuk (Excluded)</option>
+                  </select>
+                  <textarea
+                    rows={6}
+                    value={bulkInc}
+                    onChange={(e) => setBulkInc(e.target.value)}
+                    placeholder={
+                      "Satu fasilitas per baris:\n- Transportasi AC & driver\n- Tiket masuk wisata\n- Makan 3x"
+                    }
+                  />
+                  {bulkIncItems.length > 0 && (
+                    <small>
+                      {bulkIncNew.length} baru
+                      {bulkIncItems.length > bulkIncNew.length &&
+                        `, ${bulkIncItems.length - bulkIncNew.length} sudah ada (dilewati)`}
+                    </small>
+                  )}
+                  <button
+                    type="button"
+                    className="cms-btn olive"
+                    disabled={busy || bulkIncNew.length === 0}
+                    onClick={saveBulkInclusions}
+                  >
+                    <Save size={14} /> Tambah {bulkIncNew.length || ""} fasilitas
+                  </button>
+                </details>
               </div>
 
               <div className="cms-subbox">
