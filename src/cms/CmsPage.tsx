@@ -1,18 +1,15 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, LogOut, RefreshCw, ShieldAlert } from "lucide-react";
 import type { Session } from "@supabase/supabase-js";
 import { getSupabaseClient, isSupabaseConfigured } from "../services/supabase";
-import {
-  DestinationsTab,
-  PackagesTab,
-  RegionsCitiesTab,
-} from "./CatalogTabs";
+import { DestinationsTab, PackagesTab, RegionsCitiesTab } from "./CatalogTabs";
 import {
   CompanySettingsTab,
   IndustryTab,
   InquiriesTab,
   ReviewsGalleryTab,
 } from "./OperationsTabs";
+import { useFormGuard } from "./useFormGuard";
 import "./cms.css";
 
 type TabId =
@@ -49,6 +46,11 @@ export default function CmsPage({
   const [authError, setAuthError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState("");
+  const shellRef = useRef<HTMLDivElement>(null);
+  const { dirty, markSaved } = useFormGuard(
+    shellRef,
+    Boolean(session && isAdmin),
+  );
 
   useEffect(() => {
     if (!configured) return;
@@ -108,6 +110,7 @@ export default function CmsPage({
   }
 
   function handleSaved(msg: string) {
+    markSaved();
     setNotice(msg);
     onDataChanged();
   }
@@ -208,7 +211,7 @@ export default function CmsPage({
   }
 
   return (
-    <div className="cms-shell">
+    <div className="cms-shell" ref={shellRef}>
       <header className="cms-topbar">
         <div>
           <p className="eyebrow olive" style={{ margin: 0 }}>
@@ -216,6 +219,13 @@ export default function CmsPage({
           </p>
           <h1>Content Management</h1>
         </div>
+        <span
+          className={`cms-save-state ${dirty ? "dirty" : ""}`}
+          role="status"
+          title="Ctrl+S untuk menyimpan form yang sedang diisi"
+        >
+          {dirty ? "● Belum disimpan · Ctrl+S" : "Tersimpan"}
+        </span>
         <div className="cms-topbar-actions">
           <button
             type="button"
@@ -227,10 +237,19 @@ export default function CmsPage({
           >
             <RefreshCw size={15} /> Segarkan Web
           </button>
-          <a className="cms-btn ghost" href="#/pesan-perjalanan">
+          <a
+            className="cms-btn ghost"
+            href="#/pesan-perjalanan"
+            data-discards-form
+          >
             <ArrowLeft size={15} /> Lihat Web
           </a>
-          <button type="button" className="cms-btn danger" onClick={logout}>
+          <button
+            type="button"
+            className="cms-btn danger"
+            onClick={logout}
+            data-discards-form
+          >
             <LogOut size={15} /> Keluar
           </button>
         </div>

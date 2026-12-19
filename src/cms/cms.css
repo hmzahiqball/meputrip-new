@@ -41,6 +41,17 @@
   font-size: 1.5rem;
 }
 
+.cms-save-state {
+  margin-left: auto;
+  font-size: 0.8rem;
+  color: #6b6b5e;
+}
+
+.cms-save-state.dirty {
+  color: #b54708;
+  font-weight: 600;
+}
+
 .cms-topbar-actions {
   display: flex;
   flex-wrap: wrap;

@@ -396,7 +396,7 @@ export function IndustryTab({ onSaved }: { onSaved: (msg: string) => void }) {
         <div className="cms-card">
           <div className="cms-actions" style={{ marginBottom: 12 }}>
             <h3 style={{ margin: 0 }}>Jurusan ({programs.length})</h3>
-            <button type="button" className="cms-btn ghost" onClick={resetProgram}>
+            <button type="button" className="cms-btn ghost" data-discards-form onClick={resetProgram}>
               <Plus size={15} /> Baru
             </button>
           </div>
@@ -492,7 +492,7 @@ export function IndustryTab({ onSaved }: { onSaved: (msg: string) => void }) {
         <div className="cms-card">
           <div className="cms-actions" style={{ marginBottom: 12 }}>
             <h3 style={{ margin: 0 }}>Perusahaan & Instansi ({sites.length})</h3>
-            <button type="button" className="cms-btn ghost" onClick={resetSite}>
+            <button type="button" className="cms-btn ghost" data-discards-form onClick={resetSite}>
               <Plus size={15} /> Instansi Baru
             </button>
           </div>
@@ -891,6 +891,7 @@ export function ReviewsGalleryTab({
             <button
               type="button"
               className="cms-btn ghost"
+              data-discards-form
               onClick={resetTestimonial}
             >
               <Plus size={15} /> Baru

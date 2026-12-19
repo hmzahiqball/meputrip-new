@@ -286,6 +286,7 @@ export function RegionsCitiesTab({
             <button
               type="button"
               className="cms-btn ghost"
+              data-discards-form
               onClick={resetCityForm}
             >
               <Plus size={15} /> Kota Baru
@@ -643,7 +644,7 @@ export function DestinationsTab({
         <div className="cms-card">
           <div className="cms-actions" style={{ marginBottom: 12 }}>
             <h3 style={{ margin: 0 }}>Destinasi ({filtered.length})</h3>
-            <button type="button" className="cms-btn ghost" onClick={startNew}>
+            <button type="button" className="cms-btn ghost" data-discards-form onClick={startNew}>
               <Plus size={15} /> Baru
             </button>
           </div>
@@ -1131,7 +1132,7 @@ export function PackagesTab({ onSaved }: { onSaved: (msg: string) => void }) {
         <div className="cms-card">
           <div className="cms-actions" style={{ marginBottom: 12 }}>
             <h3 style={{ margin: 0 }}>Paket Trip ({items.length})</h3>
-            <button type="button" className="cms-btn ghost" onClick={startNew}>
+            <button type="button" className="cms-btn ghost" data-discards-form onClick={startNew}>
               <Plus size={15} /> Paket Baru
             </button>
           </div>
