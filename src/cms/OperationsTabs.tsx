@@ -317,6 +317,7 @@ export function ReviewsGalleryTab({
                 <button
                   type="button"
                   className="cms-btn danger"
+                  data-owner-only
                   onClick={async () => {
                     await supabase.from("testimonials").delete().eq("id", t.id);
                     if (tForm.id === t.id) resetTestimonial();
@@ -476,6 +477,7 @@ export function ReviewsGalleryTab({
                     <button
                       type="button"
                       className="cms-btn danger"
+                  data-owner-only
                       onClick={async () => {
                         const { error: err } = await supabase
                           .from("testimonial_media")
@@ -559,6 +561,7 @@ export function ReviewsGalleryTab({
                   <button
                     type="button"
                     className="cms-btn danger"
+                  data-owner-only
                     onClick={async () => {
                       await supabase
                         .from("documentation_gallery")
@@ -971,6 +974,7 @@ export function CompanySettingsTab({
                   <button
                     type="button"
                     className="cms-btn danger"
+                  data-owner-only
                     onClick={async () => {
                       if (!confirm(`Hapus dokumen ${doc.title}?`)) return;
                       const { error: err } = await supabase

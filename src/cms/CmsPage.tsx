@@ -37,6 +37,9 @@ const TABS: Array<{ id: TabId; label: string }> = [
   { id: "company", label: "Profil, Legal & Kontak" },
 ];
 
+// Company identity and legal documents are owner-only (007).
+const OWNER_TABS = new Set<TabId>(["company"]);
+
 export default function CmsPage({
   onDataChanged,
 }: {
@@ -46,6 +49,8 @@ export default function CmsPage({
   const [session, setSession] = useState<Session | null>(null);
   const [checking, setChecking] = useState(configured);
   const [isAdmin, setIsAdmin] = useState(false);
+  // 'editor' can add/edit content but not delete (enforced by 007 RLS)
+  const [role, setRole] = useState<string | null>(null);
   const [tab, setTab] = useState<TabId>("destinations");
   const [newInquiries, setNewInquiries] = useState(0);
   const [email, setEmail] = useState("");
@@ -79,6 +84,7 @@ export default function CmsPage({
         .maybeSingle();
       if (mounted) {
         setIsAdmin(Boolean(data));
+        setRole(data?.role ?? null);
         setChecking(false);
       }
       if (data) {
@@ -226,7 +232,10 @@ export default function CmsPage({
   }
 
   return (
-    <div className="cms-shell" ref={shellRef}>
+    <div
+      className={`cms-shell ${role === "editor" ? "cms-role-editor" : ""}`}
+      ref={shellRef}
+    >
       <header className="cms-topbar">
         <div>
           <p className="eyebrow olive" style={{ margin: 0 }}>
@@ -241,6 +250,14 @@ export default function CmsPage({
         >
           {dirty ? "● Belum disimpan · Ctrl+S" : "Tersimpan"}
         </span>
+        {role === "editor" && (
+          <span
+            className="cms-badge draft"
+            title="Editor bisa menambah dan mengubah konten, tapi tidak menghapus"
+          >
+            Editor
+          </span>
+        )}
         <div className="cms-topbar-actions">
           <button
             type="button"
@@ -277,24 +294,29 @@ export default function CmsPage({
       )}
 
       <nav className="cms-tabs" aria-label="Menu CMS">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            className={`cms-tab ${tab === t.id ? "active" : ""}`}
-            onClick={() => {
-              setTab(t.id);
-              setNotice("");
-            }}
-          >
-            {t.label}
-            {t.id === "inquiries" && newInquiries > 0 && (
-              <span className="cms-tab-count" aria-label={`${newInquiries} baru`}>
-                {newInquiries}
-              </span>
-            )}
-          </button>
-        ))}
+        {TABS.filter((t) => role !== "editor" || !OWNER_TABS.has(t.id)).map(
+          (t) => (
+            <button
+              key={t.id}
+              type="button"
+              className={`cms-tab ${tab === t.id ? "active" : ""}`}
+              onClick={() => {
+                setTab(t.id);
+                setNotice("");
+              }}
+            >
+              {t.label}
+              {t.id === "inquiries" && newInquiries > 0 && (
+                <span
+                  className="cms-tab-count"
+                  aria-label={`${newInquiries} baru`}
+                >
+                  {newInquiries}
+                </span>
+              )}
+            </button>
+          ),
+        )}
       </nav>
 
       {tab === "inquiries" && (
@@ -307,7 +329,9 @@ export default function CmsPage({
       {tab === "reviews" && <ReviewsGalleryTab onSaved={handleSaved} />}
       {tab === "media" && <MediaLibraryTab onSaved={handleSaved} />}
       {tab === "history" && <HistoryTab onSaved={handleSaved} />}
-      {tab === "company" && <CompanySettingsTab onSaved={handleSaved} />}
+      {tab === "company" && role !== "editor" && (
+        <CompanySettingsTab onSaved={handleSaved} />
+      )}
     </div>
   );
 }

@@ -140,6 +140,7 @@ export default function MediaLibraryTab({
             <button
               type="button"
               className="cms-btn danger"
+              data-owner-only
               disabled={busy}
               onClick={() => deleteAssets(unused)}
             >
@@ -232,6 +233,7 @@ export default function MediaLibraryTab({
                     <button
                       type="button"
                       className="cms-btn danger"
+                      data-owner-only
                       aria-label="Hapus media"
                       disabled={busy}
                       onClick={() => deleteAssets([asset])}
@@ -255,6 +257,7 @@ export default function MediaLibraryTab({
             <button
               type="button"
               className="cms-btn danger"
+              data-owner-only
               disabled={busy}
               onClick={deleteOrphans}
             >

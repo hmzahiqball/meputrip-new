@@ -160,6 +160,7 @@ export default function HistoryTab({
               <button
                 type="button"
                 className="cms-btn olive"
+                data-owner-only
                 disabled={busy}
                 onClick={() => {
                   if (
@@ -223,6 +224,7 @@ export default function HistoryTab({
                   <button
                     type="button"
                     className="cms-btn ghost"
+                    data-owner-only
                     disabled={busy}
                     title="Kembalikan data ke kondisi sebelum perubahan ini"
                     onClick={() => {

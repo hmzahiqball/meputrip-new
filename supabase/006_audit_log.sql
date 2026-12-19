@@ -1,7 +1,8 @@
 -- =============================================================================
 -- 006: Riwayat perubahan & tempat sampah CMS
 -- Jalankan setelah 001–004 (dan 005 bila ada) di Supabase SQL Editor.
--- Idempoten (aman diulang).
+-- Idempoten (aman diulang). Bila 007 sudah dijalankan dan file ini diulang,
+-- jalankan ulang 007 juga (007 menjadikan pulihkan/kembalikan khusus owner).
 --
 -- Setiap insert/update/delete pada tabel konten dicatat di public.audit_log
 -- beserta data lama/baru, admin yang melakukannya dan id transaksinya. CMS

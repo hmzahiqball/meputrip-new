@@ -352,6 +352,7 @@ export default function InquiriesTab({
                   <button
                     type="button"
                     className="cms-btn danger"
+                    data-owner-only
                     disabled={busy}
                     onClick={remove}
                   >

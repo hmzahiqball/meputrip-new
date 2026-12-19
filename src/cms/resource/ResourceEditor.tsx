@@ -781,6 +781,7 @@ export default function ResourceEditor<
                 <button
                   type="button"
                   className="cms-btn danger"
+                  data-owner-only
                   disabled={busy}
                   onClick={remove}
                 >

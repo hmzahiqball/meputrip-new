@@ -144,6 +144,7 @@ export default function PackageExtras({
     <button
       type="button"
       className="cms-btn danger"
+      data-owner-only
       disabled={busy}
       aria-label="Hapus"
       onClick={() => void run(() => store.remove(table, id), "")}
