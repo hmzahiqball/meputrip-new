@@ -283,7 +283,7 @@ export default function ReviewsPage({ data }: { data: TravelData }) {
                   </button>
                 )}
 
-                <footer className="testimonial-card-footer">
+                <div className="testimonial-card-footer">
                   <strong>{t.name}</strong>
                   <span>{t.trip}</span>
                   <small>
@@ -304,7 +304,7 @@ export default function ReviewsPage({ data }: { data: TravelData }) {
                       t.sourceLabel || "Pelanggan Meputrip"
                     )}
                   </small>
-                </footer>
+                </div>
               </Reveal>
             );
           })}
