@@ -4,6 +4,7 @@ import { getSupabaseClient } from "../services/supabase";
 import MediaField, { emptyMediaState, type MediaFormState } from "./MediaField";
 import { slugifyId, upsertMediaAsset } from "./cmsApi";
 import { parseItinerary, parseLines } from "./bulkText";
+import { canonicalLabel, labelOptions } from "./labels";
 
 interface RegionRow {
   id: string;
@@ -601,7 +602,12 @@ export function DestinationsTab({
         region_id: form.region_id,
         city_id: form.city_id,
         name: form.name.trim(),
-        category: form.category.trim(),
+        // "alam" / "Alam " join the existing "Alam" instead of becoming a
+        // separate filter chip on the public catalog.
+        category: canonicalLabel(
+          form.category,
+          labelOptions(items.map((d) => d.category)),
+        ),
         description: form.description.trim(),
         media_id: mediaId,
         fallback_image_url: fallbackUrl,
@@ -654,6 +660,7 @@ export function DestinationsTab({
   }
 
   const regionCities = cities.filter((c) => c.region_id === form.region_id);
+  const categoryOptions = labelOptions(items.map((d) => d.category));
   const filtered = items.filter(
     (d) =>
       (filterRegion === "all" || d.region_id === filterRegion) &&
@@ -736,12 +743,18 @@ export function DestinationsTab({
                 Kategori
                 <input
                   value={form.category}
+                  list="cms-destination-categories"
                   onChange={(e) =>
                     setForm({ ...form, category: e.target.value })
                   }
-                  placeholder="Alam / Budaya / Bahari"
+                  placeholder="Pilih atau ketik kategori baru"
                   required
                 />
+                <datalist id="cms-destination-categories">
+                  {categoryOptions.map((c) => (
+                    <option key={c} value={c} />
+                  ))}
+                </datalist>
               </label>
             </div>
             <div className="cms-form-row">
