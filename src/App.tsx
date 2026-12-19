@@ -7,8 +7,6 @@ import CatalogPhoto from "./components/CatalogPhoto";
 import Inquiry from "./components/Inquiry";
 import Explorer from "./sections/Explorer";
 import TripSections from "./sections/TripSections";
-import ProfilePage from "./sections/ProfilePage";
-import ReviewsPage from "./sections/ReviewsPage";
 import Footer from "./components/Footer";
 import { usePageRoute } from "./hooks/usePageRoute";
 import { pages } from "./utils/navigation";
@@ -18,6 +16,8 @@ import { mapLink } from "./utils/mapLink";
 import type { Destination, TripPackage } from "./types/travel";
 
 const IndustryCatalog = lazy(() => import("./sections/IndustryCatalog"));
+const ProfilePage = lazy(() => import("./sections/ProfilePage"));
+const ReviewsPage = lazy(() => import("./sections/ReviewsPage"));
 const CmsPage = lazy(() => import("./cms/CmsPage"));
 
 export default function App() {
@@ -36,13 +36,22 @@ export default function App() {
     setDestination(null);
     setInquiry(null);
     if (!data || page === "__cms__") return;
-    const frame = requestAnimationFrame(() => {
+    // Lazy pages render their anchors only after their chunk arrives, so keep
+    // looking for the anchor for a few seconds before falling back to the top.
+    let frame = 0,
+      tries = 0;
+    const settle = () => {
       const target = anchor ? document.getElementById(anchor) : null;
+      if (anchor && !target && tries++ < 300) {
+        frame = requestAnimationFrame(settle);
+        return;
+      }
       if (target)
         target.scrollIntoView({ behavior: "instant", block: "start" });
       else window.scrollTo({ top: 0, behavior: "instant" });
       document.getElementById("main")?.focus({ preventScroll: true });
-    });
+    };
+    frame = requestAnimationFrame(settle);
     return () => cancelAnimationFrame(frame);
   }, [page, anchor, data]);
 
@@ -117,8 +126,21 @@ export default function App() {
                 <IndustryCatalog data={data} onInquiry={inquire} />
               </Suspense>
             )}
-            {page === "profil-mepu" && <ProfilePage data={data} />}
-            {page === "review-dokumentasi" && <ReviewsPage data={data} />}
+            {(page === "profil-mepu" || page === "review-dokumentasi") && (
+              <Suspense
+                fallback={
+                  <p className="section" role="status">
+                    Memuat halaman…
+                  </p>
+                }
+              >
+                {page === "profil-mepu" ? (
+                  <ProfilePage data={data} />
+                ) : (
+                  <ReviewsPage data={data} />
+                )}
+              </Suspense>
+            )}
           </>
         )}
       </main>
@@ -210,7 +232,9 @@ export default function App() {
               <ul>
                 {trip.inclusions.map((inc) => (
                   <li key={inc.id}>
-                    {inc.kind === "included" ? "Termasuk: " : "Tidak termasuk: "}
+                    {inc.kind === "included"
+                      ? "Termasuk: "
+                      : "Tidak termasuk: "}
                     {inc.itemText}
                   </li>
                 ))}

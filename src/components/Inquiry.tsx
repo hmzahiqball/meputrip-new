@@ -1,8 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { ArrowUpRight, Copy, Check, Send } from "lucide-react";
 import Modal from "./Modal";
-import { config } from "../config/site";
-import { getSupabaseClient, isSupabaseConfigured } from "../services/supabase";
+import { config, isSupabaseConfigured } from "../config/site";
 
 export default function Inquiry({
   initial,
@@ -33,6 +32,7 @@ export default function Inquiry({
 
     if (config.dataSource === "supabase" && isSupabaseConfigured()) {
       try {
+        const { getSupabaseClient } = await import("../services/supabase");
         const supabase = getSupabaseClient();
         const { error } = await supabase.from("inquiries").insert({
           customer_name: name.slice(0, 80),

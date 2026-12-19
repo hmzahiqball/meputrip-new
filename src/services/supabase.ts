@@ -1,11 +1,9 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { config } from "../config/site";
+import { config, isSupabaseConfigured } from "../config/site";
+
+export { isSupabaseConfigured };
 
 let client: SupabaseClient | null = null;
-
-export function isSupabaseConfigured(): boolean {
-  return Boolean(config.supabaseUrl && config.supabaseAnonKey);
-}
 
 export function getSupabaseClient(): SupabaseClient {
   if (!isSupabaseConfigured()) {

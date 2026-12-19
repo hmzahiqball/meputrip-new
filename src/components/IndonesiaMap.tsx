@@ -12,7 +12,7 @@ import {
   MousePointer2,
   RotateCcw,
 } from "lucide-react";
-import paths from "../data/mapPaths.json";
+import mapPathsUrl from "../data/mapPaths.json?url";
 import type { City, Region } from "../types/travel";
 import { useInViewOnce } from "../hooks/useInViewOnce";
 import { useMapViewport } from "../hooks/useMapViewport";
@@ -56,9 +56,30 @@ const labelPoints: Record<string, [number, number]> = {
   maluku: [741, 191],
   papua: [887, 252],
 };
-const regionBounds = Object.fromEntries(
-  Object.entries(paths).map(([id, path]) => [id, pathBounds(path)]),
-);
+type MapGeometry = {
+  paths: Record<string, string>;
+  bounds: Record<string, ReturnType<typeof pathBounds>>;
+};
+
+// ~200 kB of island outlines stay out of the JS bundle: fetched as a hashed
+// JSON asset (JSON.parse is cheaper than JS parse), started at module load so
+// it downloads in parallel with the catalog data.
+let geometry: MapGeometry | null = null;
+const geometryRequest: Promise<MapGeometry | null> = fetch(mapPathsUrl)
+  .then((response) => {
+    if (!response.ok) throw Error(`HTTP ${response.status}`);
+    return response.json() as Promise<Record<string, string>>;
+  })
+  .then((paths) => {
+    geometry = {
+      paths,
+      bounds: Object.fromEntries(
+        Object.entries(paths).map(([id, path]) => [id, pathBounds(path)]),
+      ),
+    };
+    return geometry;
+  })
+  .catch(() => null);
 
 export default function IndonesiaMap({
   regions,
@@ -70,6 +91,20 @@ export default function IndonesiaMap({
   onSelectCity,
   onBack,
 }: Props) {
+  const [geo, setGeo] = useState(geometry);
+  const [geoFailed, setGeoFailed] = useState(false);
+  useEffect(() => {
+    if (geo) return;
+    let active = true;
+    void geometryRequest.then((result) => {
+      if (!active) return;
+      if (result) setGeo(result);
+      else setGeoFailed(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [geo]);
   const [hovered, setHovered] = useState("");
   const [replay, setReplay] = useState(0);
   const [explored, setExplored] = useState(false);
@@ -86,13 +121,13 @@ export default function IndonesiaMap({
   const camera = useMemo(
     () =>
       fitCamera(
-        focused
-          ? includeCityLocations(regionBounds[focused.id], regionCities)
+        focused && geo?.bounds[focused.id]
+          ? includeCityLocations(geo.bounds[focused.id], regionCities)
           : INDONESIA_BOUNDS,
         size,
         focused ? (size.width < 600 ? 58 : 82) : 12,
       ),
-    [focused, regionCities, size],
+    [focused, regionCities, size, geo],
   );
   const markers = useMemo(
     () => layoutCityMarkers(regionCities, camera, size),
@@ -200,67 +235,74 @@ export default function IndonesiaMap({
             <text x="785" y="74" className="ocean-label">
               SAMUDRA PASIFIK
             </text>
-            <g key={replay} className="archipelago">
-              <line
-                className="map-scan"
-                x1="0"
-                y1="35"
-                x2="0"
-                y2="385"
-                aria-hidden="true"
-              />
-              {regions.map((region) => {
-                const [x, y] = labelPoints[region.id];
-                return (
-                  <g
-                    key={region.id}
-                    className={`island-group ${selected === region.id ? "selected" : ""} ${hovered === region.id ? "hovered" : ""}`}
-                    style={
-                      {
-                        "--island-delay": `${Math.max(0, revealOrder.indexOf(region.id)) * 120}ms`,
-                      } as CSSProperties
-                    }
-                  >
-                    <path
-                      d={paths[region.id as keyof typeof paths]}
-                      data-region={region.id}
-                      className="island"
-                      role={focused ? undefined : "button"}
-                      tabIndex={focused ? -1 : 0}
-                      aria-hidden={focused ? true : undefined}
-                      aria-label={focused ? undefined : `Pilih ${region.name}`}
-                      onClick={() => {
-                        if (!focused) onSelect(region.id);
-                      }}
-                      onKeyDown={(e) => {
-                        if (!focused && (e.key === "Enter" || e.key === " ")) {
-                          e.preventDefault();
-                          onSelect(region.id);
-                        }
-                      }}
-                      onMouseEnter={() => setHovered(region.id)}
-                      onMouseLeave={() => setHovered("")}
-                      onFocus={() => setHovered(region.id)}
-                      onBlur={() => setHovered("")}
-                    >
-                      <title>{region.name} — perbesar peta wilayah</title>
-                    </path>
+            {geo && (
+              <g key={replay} className="archipelago">
+                <line
+                  className="map-scan"
+                  x1="0"
+                  y1="35"
+                  x2="0"
+                  y2="385"
+                  aria-hidden="true"
+                />
+                {regions.map((region) => {
+                  const [x, y] = labelPoints[region.id];
+                  return (
                     <g
-                      aria-hidden="true"
-                      className="map-label"
-                      onClick={() => {
-                        if (!focused) onSelect(region.id);
-                      }}
+                      key={region.id}
+                      className={`island-group ${selected === region.id ? "selected" : ""} ${hovered === region.id ? "hovered" : ""}`}
+                      style={
+                        {
+                          "--island-delay": `${Math.max(0, revealOrder.indexOf(region.id)) * 120}ms`,
+                        } as CSSProperties
+                      }
                     >
-                      <circle cx={x} cy={y - 17} r="3" />
-                      <text x={x} y={y + 2} textAnchor="middle">
-                        {region.name}
-                      </text>
+                      <path
+                        d={geo.paths[region.id]}
+                        data-region={region.id}
+                        className="island"
+                        role={focused ? undefined : "button"}
+                        tabIndex={focused ? -1 : 0}
+                        aria-hidden={focused ? true : undefined}
+                        aria-label={
+                          focused ? undefined : `Pilih ${region.name}`
+                        }
+                        onClick={() => {
+                          if (!focused) onSelect(region.id);
+                        }}
+                        onKeyDown={(e) => {
+                          if (
+                            !focused &&
+                            (e.key === "Enter" || e.key === " ")
+                          ) {
+                            e.preventDefault();
+                            onSelect(region.id);
+                          }
+                        }}
+                        onMouseEnter={() => setHovered(region.id)}
+                        onMouseLeave={() => setHovered("")}
+                        onFocus={() => setHovered(region.id)}
+                        onBlur={() => setHovered("")}
+                      >
+                        <title>{region.name} — perbesar peta wilayah</title>
+                      </path>
+                      <g
+                        aria-hidden="true"
+                        className="map-label"
+                        onClick={() => {
+                          if (!focused) onSelect(region.id);
+                        }}
+                      >
+                        <circle cx={x} cy={y - 17} r="3" />
+                        <text x={x} y={y + 2} textAnchor="middle">
+                          {region.name}
+                        </text>
+                      </g>
                     </g>
-                  </g>
-                );
-              })}
-            </g>
+                  );
+                })}
+              </g>
+            )}
           </g>
           {focused && (
             <g
@@ -351,6 +393,11 @@ export default function IndonesiaMap({
           </g>
         </svg>
       </div>
+      {geoFailed && !focused && (
+        <p className="map-location-note" role="status">
+          Peta belum bisa dimuat. Pilih pulau melalui daftar wilayah.
+        </p>
+      )}
       {focused && (
         <div className="map-city-directory">
           <p className="eyebrow">

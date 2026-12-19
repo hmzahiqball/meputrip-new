@@ -8,10 +8,8 @@ import type {
   TripPackage,
 } from "../types/travel";
 import { mockData } from "../data/mock";
-import { tourismCities, tourismDestinations } from "../data/tourismCatalog";
 import { config } from "../config/site";
 import { parseCsv } from "./csv";
-import { getSupabaseClient } from "./supabase";
 
 type Row = Record<string, string>;
 
@@ -264,6 +262,7 @@ export const sheetsRepository: TravelRepository = {
 
 export const supabaseRepository: TravelRepository = {
   async load(signal) {
+    const { getSupabaseClient } = await import("./supabase");
     const supabase = getSupabaseClient();
     const withSignal = <T extends { abortSignal: (s: AbortSignal) => T }>(
       query: T,
@@ -326,9 +325,7 @@ export const supabaseRepository: TravelRepository = {
           .order("sort_order", { ascending: true }),
       ),
       withSignal(
-        supabase
-          .from("company_profile")
-          .select("name, story, vision, mission"),
+        supabase.from("company_profile").select("name, story, vision, mission"),
       ).maybeSingle(),
       withSignal(
         supabase
@@ -366,7 +363,9 @@ export const supabaseRepository: TravelRepository = {
       withSignal(
         supabase
           .from("documentation_gallery")
-          .select("id, region_id, destination_id, title, caption, media:media_assets(*)")
+          .select(
+            "id, region_id, destination_id, title, caption, media:media_assets(*)",
+          )
           .eq("is_published", true)
           .order("sort_order", { ascending: true }),
       ),
@@ -415,7 +414,9 @@ export const supabaseRepository: TravelRepository = {
 
     const destinations: Destination[] = (destinationsRes.data ?? []).map(
       (d) => {
-        const media = unwrapMedia(d.media as DbMediaAsset | DbMediaAsset[] | null);
+        const media = unwrapMedia(
+          d.media as DbMediaAsset | DbMediaAsset[] | null,
+        );
         const credit = toPhotoCredit(media);
         return {
           id: d.id,
@@ -433,7 +434,9 @@ export const supabaseRepository: TravelRepository = {
     );
 
     const packages: TripPackage[] = (packagesRes.data ?? []).map((p) => {
-      const media = unwrapMedia(p.media as DbMediaAsset | DbMediaAsset[] | null);
+      const media = unwrapMedia(
+        p.media as DbMediaAsset | DbMediaAsset[] | null,
+      );
       const itineraries = (
         (p.itineraries as Array<{
           id: string;
@@ -560,7 +563,9 @@ export const supabaseRepository: TravelRepository = {
 
     const siteMap: Record<string, IndustrySite> = {};
     for (const s of indSitesRes.data ?? []) {
-      const media = unwrapMedia(s.media as DbMediaAsset | DbMediaAsset[] | null);
+      const media = unwrapMedia(
+        s.media as DbMediaAsset | DbMediaAsset[] | null,
+      );
       const credit = toPhotoCredit(media);
       siteMap[s.id] = {
         id: s.id,
@@ -594,7 +599,9 @@ export const supabaseRepository: TravelRepository = {
 
     const documentation = (galleryRes.data ?? [])
       .map((g) => {
-        const media = unwrapMedia(g.media as DbMediaAsset | DbMediaAsset[] | null);
+        const media = unwrapMedia(
+          g.media as DbMediaAsset | DbMediaAsset[] | null,
+        );
         if (!media) return null;
         return {
           id: g.id,
@@ -635,6 +642,8 @@ export const supabaseRepository: TravelRepository = {
 
 export const mockRepository: TravelRepository = {
   async load() {
+    const { tourismCities, tourismDestinations } =
+      await import("../data/tourismCatalog");
     return validateData({
       ...mockData,
       cities: [...mockData.cities, ...tourismCities],
@@ -652,6 +661,8 @@ export const repository: TravelRepository =
         ? mockRepository
         : {
             async load() {
-              throw Error("VITE_DATA_SOURCE harus mock, sheets, atau supabase.");
+              throw Error(
+                "VITE_DATA_SOURCE harus mock, sheets, atau supabase.",
+              );
             },
           };

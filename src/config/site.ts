@@ -18,3 +18,9 @@ export const config = {
   } as Record<string, string | undefined>,
   whatsapp: import.meta.env.VITE_WHATSAPP_NUMBER || "",
 };
+
+// Lives here (not in services/supabase) so public code can check it without
+// pulling supabase-js into the main bundle.
+export function isSupabaseConfigured(): boolean {
+  return Boolean(config.supabaseUrl && config.supabaseAnonKey);
+}
