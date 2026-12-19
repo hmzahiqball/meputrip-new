@@ -2,7 +2,7 @@ import { useState } from "react";
 import Reveal from "../components/Reveal";
 import PageIntro from "../components/PageIntro";
 import Modal from "../components/Modal";
-import { Star } from "lucide-react";
+import { ArrowUpRight, Instagram, Star } from "lucide-react";
 import { assetUrl } from "../utils/assetUrl";
 import type {
   Destination,
@@ -87,9 +87,22 @@ export default function ReviewsPage({ data }: { data: TravelData }) {
               <strong>{t.name}</strong>
               <span>{t.trip}</span>
               <small>
-                {t.isDemo
-                  ? "Ulasan dummy untuk demonstrasi tampilan, bukan ulasan pelanggan sungguhan."
-                  : "Ulasan dari pelanggan Meputrip."}
+                {t.isDemo ? (
+                  "Ulasan dummy untuk demonstrasi tampilan, bukan ulasan pelanggan sungguhan."
+                ) : t.sourceUrl && /^https:\/\//.test(t.sourceUrl) ? (
+                  <a
+                    href={t.sourceUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="testimonial-source-link"
+                  >
+                    <Instagram size={12} />{" "}
+                    {t.sourceLabel || "Testimoni dari Instagram @meputrip.travel"}{" "}
+                    <ArrowUpRight size={12} />
+                  </a>
+                ) : (
+                  t.sourceLabel || "Ulasan dari pelanggan Meputrip."
+                )}
               </small>
             </figcaption>
             {t.media && t.media.length > 0 && (

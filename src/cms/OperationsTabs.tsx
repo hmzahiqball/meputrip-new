@@ -654,6 +654,8 @@ interface TestimonialRow {
   name: string;
   quote: string;
   trip_label: string;
+  source_label: string | null;
+  source_url: string | null;
   rating: number;
   is_demo: boolean;
   is_published: boolean;
@@ -699,6 +701,8 @@ export function ReviewsGalleryTab({
     name: "",
     quote: "",
     trip_label: "",
+    source_label: "",
+    source_url: "",
     rating: "5",
     is_demo: false,
     is_published: true,
@@ -741,6 +745,8 @@ export function ReviewsGalleryTab({
       name: "",
       quote: "",
       trip_label: "",
+      source_label: "",
+      source_url: "",
       rating: "5",
       is_demo: false,
       is_published: true,
@@ -758,6 +764,8 @@ export function ReviewsGalleryTab({
       name: tForm.name.trim(),
       quote: tForm.quote.trim(),
       trip_label: tForm.trip_label.trim(),
+      source_label: tForm.source_label.trim() || null,
+      source_url: tForm.source_url.trim() || null,
       rating: Number(tForm.rating) || 5,
       is_demo: tForm.is_demo,
       is_published: tForm.is_published,
@@ -903,6 +911,8 @@ export function ReviewsGalleryTab({
                       name: t.name,
                       quote: t.quote,
                       trip_label: t.trip_label,
+                      source_label: t.source_label ?? "",
+                      source_url: t.source_url ?? "",
                       rating: String(t.rating),
                       is_demo: t.is_demo,
                       is_published: t.is_published,
@@ -966,6 +976,28 @@ export function ReviewsGalleryTab({
                 required
               />
             </label>
+            <div className="cms-form-row">
+              <label className="cms-field">
+                Sumber Testimoni (opsional)
+                <input
+                  value={tForm.source_label}
+                  onChange={(e) =>
+                    setTForm({ ...tForm, source_label: e.target.value })
+                  }
+                  placeholder="Misal: Komentar Instagram @meputrip.travel"
+                />
+              </label>
+              <label className="cms-field">
+                Link Sumber (opsional)
+                <input
+                  value={tForm.source_url}
+                  onChange={(e) =>
+                    setTForm({ ...tForm, source_url: e.target.value })
+                  }
+                  placeholder="https://www.instagram.com/..."
+                />
+              </label>
+            </div>
             <label className="cms-field">
               Ulasan
               <textarea

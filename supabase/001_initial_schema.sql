@@ -303,6 +303,8 @@ create table if not exists public.testimonials (
   name text not null,
   quote text not null,
   trip_label text not null,
+  source_label text,
+  source_url text,
   rating int not null check (rating between 1 and 5),
   is_demo boolean not null default false,
   is_published boolean not null default true,

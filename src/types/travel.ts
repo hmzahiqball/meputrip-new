@@ -83,6 +83,8 @@ export interface Testimonial {
   name: string;
   quote: string;
   trip: string;
+  sourceLabel?: string;
+  sourceUrl?: string;
   rating: number;
   isDemo: boolean;
   media?: TestimonialMedia[];

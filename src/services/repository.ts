@@ -320,7 +320,7 @@ export const supabaseRepository: TravelRepository = {
         supabase
           .from("testimonials")
           .select(
-            "id, name, quote, trip_label, rating, is_demo, media:testimonial_media(id, media_type, url, caption, sort_order)",
+            "id, name, quote, trip_label, source_label, source_url, rating, is_demo, media:testimonial_media(id, media_type, url, caption, sort_order)",
           )
           .eq("is_published", true)
           .order("sort_order", { ascending: true }),
@@ -537,6 +537,8 @@ export const supabaseRepository: TravelRepository = {
         name: t.name,
         quote: t.quote,
         trip: t.trip_label,
+        ...(t.source_label ? { sourceLabel: t.source_label } : {}),
+        ...(t.source_url ? { sourceUrl: t.source_url } : {}),
         rating: t.rating,
         isDemo: t.is_demo,
         ...(mediaItems.length ? { media: mediaItems } : {}),
