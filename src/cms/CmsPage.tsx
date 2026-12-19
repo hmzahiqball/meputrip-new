@@ -10,6 +10,7 @@ import {
 } from "./OperationsTabs";
 import { useFormGuard } from "./useFormGuard";
 import InquiriesTab from "./inquiries/InquiriesTab";
+import MediaLibraryTab from "./media/MediaLibraryTab";
 import "./cms.css";
 
 type TabId =
@@ -19,6 +20,7 @@ type TabId =
   | "packages"
   | "industry"
   | "reviews"
+  | "media"
   | "company";
 
 const TABS: Array<{ id: TabId; label: string }> = [
@@ -28,6 +30,7 @@ const TABS: Array<{ id: TabId; label: string }> = [
   { id: "packages", label: "Paket Trip" },
   { id: "industry", label: "Kunjungan Industri" },
   { id: "reviews", label: "Ulasan, Galeri & PDF" },
+  { id: "media", label: "Media" },
   { id: "company", label: "Profil, Legal & Kontak" },
 ];
 
@@ -299,6 +302,7 @@ export default function CmsPage({
       {tab === "packages" && <PackagesTab onSaved={handleSaved} />}
       {tab === "industry" && <IndustryTab onSaved={handleSaved} />}
       {tab === "reviews" && <ReviewsGalleryTab onSaved={handleSaved} />}
+      {tab === "media" && <MediaLibraryTab onSaved={handleSaved} />}
       {tab === "company" && <CompanySettingsTab onSaved={handleSaved} />}
     </div>
   );
