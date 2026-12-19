@@ -6,10 +6,10 @@ import { DestinationsTab, PackagesTab, RegionsCitiesTab } from "./CatalogTabs";
 import {
   CompanySettingsTab,
   IndustryTab,
-  InquiriesTab,
   ReviewsGalleryTab,
 } from "./OperationsTabs";
 import { useFormGuard } from "./useFormGuard";
+import InquiriesTab from "./inquiries/InquiriesTab";
 import "./cms.css";
 
 type TabId =
@@ -41,6 +41,7 @@ export default function CmsPage({
   const [checking, setChecking] = useState(configured);
   const [isAdmin, setIsAdmin] = useState(false);
   const [tab, setTab] = useState<TabId>("destinations");
+  const [newInquiries, setNewInquiries] = useState(0);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [authError, setAuthError] = useState("");
@@ -73,6 +74,14 @@ export default function CmsPage({
       if (mounted) {
         setIsAdmin(Boolean(data));
         setChecking(false);
+      }
+      if (data) {
+        // Badge on the Inquiries tab, so new leads are seen from any tab.
+        const { count } = await supabase
+          .from("inquiries")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "new");
+        if (mounted) setNewInquiries(count ?? 0);
       }
     }
 
@@ -273,11 +282,18 @@ export default function CmsPage({
             }}
           >
             {t.label}
+            {t.id === "inquiries" && newInquiries > 0 && (
+              <span className="cms-tab-count" aria-label={`${newInquiries} baru`}>
+                {newInquiries}
+              </span>
+            )}
           </button>
         ))}
       </nav>
 
-      {tab === "inquiries" && <InquiriesTab onSaved={handleSaved} />}
+      {tab === "inquiries" && (
+        <InquiriesTab onSaved={handleSaved} onNewCount={setNewInquiries} />
+      )}
       {tab === "regions" && <RegionsCitiesTab onSaved={handleSaved} />}
       {tab === "destinations" && <DestinationsTab onSaved={handleSaved} />}
       {tab === "packages" && <PackagesTab onSaved={handleSaved} />}
