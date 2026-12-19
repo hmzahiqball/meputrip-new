@@ -10,6 +10,7 @@ import {
   Download,
 } from "lucide-react";
 import type { TravelData, Destination } from "../types/travel";
+import { mockData } from "../data/mock";
 import IndonesiaMap from "../components/IndonesiaMap";
 import CatalogCard from "../components/CatalogCard";
 import { assetUrl } from "../utils/assetUrl";
@@ -17,31 +18,37 @@ export default function Explorer({
   data,
   onDetail,
 }: {
-  data: TravelData;
+  data: TravelData | null;
   onDetail: (d: Destination) => void;
 }) {
   const [regionId, setRegionId] = useState(""),
     [cityId, setCityId] = useState(""),
     [category, setCategory] = useState("Semua"),
     [showAll, setShowAll] = useState(false);
-  const region = data.regions.find((r) => r.id === regionId);
+  // Hero and map render before the catalog arrives; the static region list
+  // (the same ids validateData enforces) stands in until then.
+  const loading = !data;
+  const regions = data?.regions ?? mockData.regions;
+  const cities = data?.cities ?? [];
+  const destinations = data?.destinations ?? [];
+  const region = regions.find((r) => r.id === regionId);
   const mapRef = useRef<HTMLDivElement>(null);
   const catalogRef = useRef<HTMLElement>(null);
   const catalogHeadingRef = useRef<HTMLHeadingElement>(null);
   const destinationCounts = useMemo(() => {
     const counts: Record<string, number> = {};
-    for (const destination of data.destinations)
+    for (const destination of destinations)
       counts[destination.cityId] = (counts[destination.cityId] ?? 0) + 1;
     return counts;
-  }, [data.destinations]);
+  }, [destinations]);
   const catalogCities = useMemo(
-    () => data.cities.filter((city) => destinationCounts[city.id] > 0),
-    [data.cities, destinationCounts],
+    () => cities.filter((city) => destinationCounts[city.id] > 0),
+    [cities, destinationCounts],
   );
   const city = catalogCities.find((c) => c.id === cityId);
   const availableCities = catalogCities.filter((c) => c.regionId === regionId);
   const hasJavaLocations = catalogCities.some((c) => c.regionId === "jawa");
-  const scope = data.destinations.filter(
+  const scope = destinations.filter(
     (d) =>
       (!regionId || d.regionId === regionId) &&
       (!cityId || d.cityId === cityId),
@@ -113,7 +120,8 @@ export default function Explorer({
         </div>
         <div ref={mapRef} id="peta-eksplorasi">
           <IndonesiaMap
-            regions={data.regions}
+            regions={regions}
+            loading={loading}
             cities={catalogCities}
             selected={regionId}
             selectedCity={cityId}
@@ -130,7 +138,7 @@ export default function Explorer({
             role="group"
             aria-label="Pilihan wilayah"
           >
-            {data.regions.map((r) => (
+            {regions.map((r) => (
               <button
                 key={r.id}
                 className={regionId === r.id ? "active" : ""}
@@ -149,11 +157,13 @@ export default function Explorer({
             <div>
               <h2>{region ? `Wisata di ${region.name}` : "Katalog Wisata"}</h2>
               <p>
-                {region
-                  ? availableCities.length
-                    ? "Pilih titik kawasan untuk melihat destinasinya."
-                    : "Katalog untuk wilayah ini belum tersedia."
-                  : "Lihat lokasi yang sudah tersedia di katalog Meputrip."}
+                {region && loading
+                  ? "Memuat lokasi wisata…"
+                  : region
+                    ? availableCities.length
+                      ? "Pilih titik kawasan untuk melihat destinasinya."
+                      : "Katalog untuk wilayah ini belum tersedia."
+                    : "Lihat lokasi yang sudah tersedia di katalog Meputrip."}
               </p>
             </div>
           </div>
@@ -170,11 +180,13 @@ export default function Explorer({
                 onChange={(e) => selectCity(e.target.value)}
               >
                 <option value="">
-                  {region
-                    ? availableCities.length
-                      ? "Pilih kawasan"
-                      : "Belum ada kawasan"
-                    : "Pilih pulau terlebih dahulu"}
+                  {loading
+                    ? "Memuat lokasi…"
+                    : region
+                      ? availableCities.length
+                        ? "Pilih kawasan"
+                        : "Belum ada kawasan"
+                      : "Pilih pulau terlebih dahulu"}
                 </option>
                 {availableCities.map((c) => (
                   <option value={c.id} key={c.id}>
@@ -208,7 +220,12 @@ export default function Explorer({
             <ArrowLeft size={15} /> {city ? "Ganti kawasan" : "Kembali ke peta"}
           </button>
         </Reveal>
-        {region && availableCities.length === 0 ? (
+        {loading ? (
+          <div className="catalog-map-prompt" role="status">
+            <Compass className="loading-icon" size={28} />
+            <h3>Memuat katalog destinasi…</h3>
+          </div>
+        ) : region && availableCities.length === 0 ? (
           <div className="empty-state">
             <MapPin size={28} />
             <h3>Katalog wisata di {region.name} belum tersedia.</h3>
@@ -267,7 +284,7 @@ export default function Explorer({
                 <CatalogCard
                   key={d.id}
                   {...d}
-                  location={data.cities.find((c) => c.id === d.cityId)?.name}
+                  location={cities.find((c) => c.id === d.cityId)?.name}
                   onDetail={() => onDetail(d)}
                 />
               ))}
@@ -309,7 +326,7 @@ export default function Explorer({
           <a
             className="text-link catalog-download"
             href={assetUrl(
-              data.catalogPdfs?.find((pdf) => pdf.category === "nature")
+              data?.catalogPdfs?.find((pdf) => pdf.category === "nature")
                 ?.fileUrl ?? "/katalog/wisata-alam-pulau-jawa.pdf",
             )}
             download

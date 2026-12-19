@@ -35,14 +35,16 @@ export default function App() {
     setTrip(null);
     setDestination(null);
     setInquiry(null);
-    if (!data || page === "__cms__") return;
-    // Lazy pages render their anchors only after their chunk arrives, so keep
-    // looking for the anchor for a few seconds before falling back to the top.
-    let frame = 0,
-      tries = 0;
+    if (page === "__cms__") return;
+    // Runs on navigation only, not when data arrives, so a visitor who already
+    // scrolled the early-rendered page is not pulled back to the top. Anchors
+    // inside lazy pages or data-driven sections appear later: keep looking for
+    // up to 10 s before falling back to the top.
+    let frame = 0;
+    const deadline = performance.now() + 10_000;
     const settle = () => {
       const target = anchor ? document.getElementById(anchor) : null;
-      if (anchor && !target && tries++ < 300) {
+      if (anchor && !target && performance.now() < deadline) {
         frame = requestAnimationFrame(settle);
         return;
       }
@@ -53,7 +55,7 @@ export default function App() {
     };
     frame = requestAnimationFrame(settle);
     return () => cancelAnimationFrame(frame);
-  }, [page, anchor, data]);
+  }, [page, anchor]);
 
   function inquire(initial: string) {
     setTrip(null);
@@ -83,7 +85,10 @@ export default function App() {
       </a>
       <Header page={page} />
       <main id="main" tabIndex={-1}>
-        {!data && !error && (
+        {page === "pesan-perjalanan" && !error && (
+          <Explorer data={data} onDetail={setDestination} />
+        )}
+        {!data && !error && page !== "pesan-perjalanan" && (
           <div className="loading-state" role="status">
             <Compass className="loading-icon" size={40} />
             <h1>Menyiapkan perjalananmu…</h1>
@@ -106,14 +111,7 @@ export default function App() {
         {data && (
           <>
             {page === "pesan-perjalanan" && (
-              <>
-                <Explorer data={data} onDetail={setDestination} />
-                <TripSections
-                  data={data}
-                  onTrip={setTrip}
-                  onInquiry={inquire}
-                />
-              </>
+              <TripSections data={data} onTrip={setTrip} onInquiry={inquire} />
             )}
             {page === "kunjungan-industri" && (
               <Suspense

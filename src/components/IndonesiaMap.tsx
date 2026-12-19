@@ -35,6 +35,7 @@ interface Props {
   onSelect: (id: string) => void;
   onSelectCity: (id: string) => void;
   onBack: () => void;
+  loading?: boolean;
 }
 const revealOrder = [
   "sumatra",
@@ -90,6 +91,7 @@ export default function IndonesiaMap({
   onSelect,
   onSelectCity,
   onBack,
+  loading = false,
 }: Props) {
   const [geo, setGeo] = useState(geometry);
   const [geoFailed, setGeoFailed] = useState(false);
@@ -180,13 +182,15 @@ export default function IndonesiaMap({
           <div aria-live="polite">
             <h2>Jelajahi {focused.name}.</h2>
             <p>
-              {regionCities.length
-                ? "Pilih titik kawasan untuk melihat destinasi wisatanya."
-                : "Katalog wisata wilayah ini belum tersedia."}
+              {loading
+                ? "Memuat lokasi wisata…"
+                : regionCities.length
+                  ? "Pilih titik kawasan untuk melihat destinasi wisatanya."
+                  : "Katalog wisata wilayah ini belum tersedia."}
             </p>
           </div>
           <span className="map-city-total">
-            {regionCities.length} lokasi tersedia
+            {loading ? "Memuat…" : `${regionCities.length} lokasi tersedia`}
           </span>
         </div>
       )}
@@ -430,7 +434,7 @@ export default function IndonesiaMap({
               </button>
             ))}
           </div>
-          {regionCities.length === 0 && (
+          {regionCities.length === 0 && !loading && (
             <p className="map-location-note">
               Belum ada kota atau kabupaten dalam katalog wilayah ini. Pilih
               pulau lainnya.
