@@ -854,6 +854,7 @@ export function ReviewsGalleryTab({
           media_id: mediaId,
           title: gTitle.trim(),
           caption: gMedia.caption.trim() || null,
+          is_published: true,
           sort_order: gallery.length + 1,
         });
       if (err) throw Error(err.message);
@@ -1143,22 +1144,44 @@ export function ReviewsGalleryTab({
               <div key={g.id} className="cms-list-item">
                 <div>
                   <h4>{g.title}</h4>
-                  <p>{g.region_id || "-"}</p>
+                  <p>
+                    {g.region_id || "-"} ·{" "}
+                    {g.is_published ? "Publish" : "Draft"}
+                  </p>
                 </div>
-                <button
-                  type="button"
-                  className="cms-btn danger"
-                  onClick={async () => {
-                    await supabase
-                      .from("documentation_gallery")
-                      .delete()
-                      .eq("id", g.id);
-                    await load();
-                    onSaved("Foto galeri dihapus.");
-                  }}
-                >
-                  <Trash2 size={14} />
-                </button>
+                <div className="cms-topbar-actions">
+                  <button
+                    type="button"
+                    className="cms-btn ghost"
+                    onClick={async () => {
+                      const { error: err } = await supabase
+                        .from("documentation_gallery")
+                        .update({ is_published: !g.is_published })
+                        .eq("id", g.id);
+                      if (err) return setError(err.message);
+                      await load();
+                      onSaved(
+                        `${g.title} ${!g.is_published ? "dipublish" : "disembunyikan"}.`,
+                      );
+                    }}
+                  >
+                    {g.is_published ? "Sembunyikan" : "Publish"}
+                  </button>
+                  <button
+                    type="button"
+                    className="cms-btn danger"
+                    onClick={async () => {
+                      await supabase
+                        .from("documentation_gallery")
+                        .delete()
+                        .eq("id", g.id);
+                      await load();
+                      onSaved("Foto galeri dihapus.");
+                    }}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
               </div>
             ))}
           </div>
