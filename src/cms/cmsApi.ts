@@ -4,7 +4,14 @@ export const STORAGE_BUCKET = "meputrip-assets";
 
 export async function uploadToStorage(
   file: File,
-  folder: "destinations" | "packages" | "industry" | "gallery" | "pdfs",
+  folder:
+    | "destinations"
+    | "packages"
+    | "industry"
+    | "gallery"
+    | "pdfs"
+    | "testimonials"
+    | "legal",
 ): Promise<{ publicUrl: string; storagePath: string }> {
   const supabase = getSupabaseClient();
   const safeName = file.name

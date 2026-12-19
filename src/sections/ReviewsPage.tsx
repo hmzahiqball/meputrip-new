@@ -1,11 +1,45 @@
+import { useState } from "react";
 import Reveal from "../components/Reveal";
 import PageIntro from "../components/PageIntro";
+import Modal from "../components/Modal";
 import { Star } from "lucide-react";
 import { assetUrl } from "../utils/assetUrl";
-import type { Destination, TravelData } from "../types/travel";
+import type {
+  Destination,
+  TestimonialMedia,
+  TravelData,
+} from "../types/travel";
 import { PhotoAttribution } from "../components/CatalogPhoto";
 
+function getYouTubeEmbedUrl(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    if (
+      parsed.hostname === "youtu.be" &&
+      parsed.pathname.length > 1
+    ) {
+      return `https://www.youtube-nocookie.com/embed/${parsed.pathname.slice(1)}`;
+    }
+    if (parsed.hostname.includes("youtube.com")) {
+      const v = parsed.searchParams.get("v");
+      if (v) return `https://www.youtube-nocookie.com/embed/${v}`;
+      const parts = parsed.pathname.split("/").filter(Boolean);
+      if ((parts[0] === "shorts" || parts[0] === "embed") && parts[1]) {
+        return `https://www.youtube-nocookie.com/embed/${parts[1]}`;
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 export default function ReviewsPage({ data }: { data: TravelData }) {
+  const [previewMedia, setPreviewMedia] = useState<{
+    media: TestimonialMedia;
+    author: string;
+  } | null>(null);
+
   const galleryItems =
     data.documentation && data.documentation.length > 0
       ? data.documentation
@@ -58,6 +92,52 @@ export default function ReviewsPage({ data }: { data: TravelData }) {
                   : "Ulasan dari pelanggan Meputrip."}
               </small>
             </figcaption>
+            {t.media && t.media.length > 0 && (
+              <div className="testimonial-media">
+                {t.media.map((m) => {
+                  const ytEmbed =
+                    m.mediaType === "video" ? getYouTubeEmbedUrl(m.url) : null;
+                  return (
+                    <div className="testimonial-media-item" key={m.id}>
+                      {m.mediaType === "video" ? (
+                        ytEmbed ? (
+                          <iframe
+                            src={ytEmbed}
+                            title={m.caption || `Video testimoni ${t.name}`}
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                            allowFullScreen
+                            loading="lazy"
+                          />
+                        ) : (
+                          <video
+                            src={assetUrl(m.url)}
+                            controls
+                            playsInline
+                            preload="metadata"
+                          />
+                        )
+                      ) : (
+                        <button
+                          type="button"
+                          className="testimonial-media-btn"
+                          onClick={() =>
+                            setPreviewMedia({ media: m, author: t.name })
+                          }
+                          aria-label={`Perbesar foto testimoni ${t.name}`}
+                        >
+                          <img
+                            src={assetUrl(m.url)}
+                            alt={m.caption || `Foto testimoni ${t.name}`}
+                            loading="lazy"
+                          />
+                        </button>
+                      )}
+                      {m.caption && <small>{m.caption}</small>}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </Reveal>
         ))}
       </section>
@@ -109,6 +189,23 @@ export default function ReviewsPage({ data }: { data: TravelData }) {
           <p className="empty-state">Galeri perjalanan belum tersedia.</p>
         )}
       </section>
+
+      {previewMedia && (
+        <Modal
+          title={`Dokumentasi ${previewMedia.author}`}
+          onClose={() => setPreviewMedia(null)}
+        >
+          <img
+            className="modal-photo"
+            src={assetUrl(previewMedia.media.url)}
+            alt={
+              previewMedia.media.caption ||
+              `Foto testimoni ${previewMedia.author}`
+            }
+          />
+          {previewMedia.media.caption && <p>{previewMedia.media.caption}</p>}
+        </Modal>
+      )}
     </>
   );
 }

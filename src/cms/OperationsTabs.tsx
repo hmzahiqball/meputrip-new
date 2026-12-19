@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Plus, Save, Trash2 } from "lucide-react";
+import { Plus, Save, Trash2, Upload } from "lucide-react";
 import { getSupabaseClient } from "../services/supabase";
 import MediaField, { emptyMediaState, type MediaFormState } from "./MediaField";
-import { slugifyId, upsertMediaAsset } from "./cmsApi";
+import { slugifyId, uploadToStorage, upsertMediaAsset } from "./cmsApi";
+import { assetUrl } from "../utils/assetUrl";
 
 interface InquiryRow {
   id: string;
@@ -639,24 +640,34 @@ export function IndustryTab({ onSaved }: { onSaved: (msg: string) => void }) {
   );
 }
 
+interface TestimonialMediaRow {
+  id: string;
+  testimonial_id: string;
+  media_type: "image" | "video";
+  url: string;
+  caption: string | null;
+  sort_order: number;
+}
+
+interface TestimonialRow {
+  id: string;
+  name: string;
+  quote: string;
+  trip_label: string;
+  rating: number;
+  is_demo: boolean;
+  is_published: boolean;
+  sort_order: number;
+  media?: TestimonialMediaRow[];
+}
+
 export function ReviewsGalleryTab({
   onSaved,
 }: {
   onSaved: (msg: string) => void;
 }) {
   const supabase = getSupabaseClient();
-  const [testimonials, setTestimonials] = useState<
-    Array<{
-      id: string;
-      name: string;
-      quote: string;
-      trip_label: string;
-      rating: number;
-      is_demo: boolean;
-      is_published: boolean;
-      sort_order: number;
-    }>
-  >([]);
+  const [testimonials, setTestimonials] = useState<TestimonialRow[]>([]);
   const [gallery, setGallery] = useState<
     Array<{
       id: string;
@@ -680,6 +691,7 @@ export function ReviewsGalleryTab({
     }>
   >([]);
   const [error, setError] = useState("");
+  const [uploadingTm, setUploadingTm] = useState(false);
 
   const [tForm, setTForm] = useState({
     isNew: true,
@@ -691,13 +703,19 @@ export function ReviewsGalleryTab({
     is_demo: false,
     is_published: true,
   });
+  const [tmType, setTmType] = useState<"image" | "video">("image");
+  const [tmUrl, setTmUrl] = useState("");
+  const [tmCaption, setTmCaption] = useState("");
   const [gTitle, setGTitle] = useState("");
   const [gRegion, setGRegion] = useState("jawa");
   const [gMedia, setGMedia] = useState<MediaFormState>(emptyMediaState());
 
   async function load() {
     const [tRes, gRes, pRes] = await Promise.all([
-      supabase.from("testimonials").select("*").order("sort_order"),
+      supabase
+        .from("testimonials")
+        .select("*, media:testimonial_media(*)")
+        .order("sort_order"),
       supabase
         .from("documentation_gallery")
         .select("*, media:media_assets(id, url, alt_text)")
@@ -707,7 +725,7 @@ export function ReviewsGalleryTab({
     if (tRes.error) return setError(tRes.error.message);
     if (gRes.error) return setError(gRes.error.message);
     if (pRes.error) return setError(pRes.error.message);
-    setTestimonials(tRes.data ?? []);
+    setTestimonials((tRes.data as TestimonialRow[]) ?? []);
     setGallery((gRes.data as typeof gallery) ?? []);
     setPdfs(pRes.data ?? []);
   }
@@ -716,23 +734,7 @@ export function ReviewsGalleryTab({
     void load();
   }, []);
 
-  async function saveTestimonial(e: FormEvent) {
-    e.preventDefault();
-    const id = (tForm.id || slugifyId(`${tForm.name}-${Date.now()}`)).trim();
-    const payload = {
-      id,
-      name: tForm.name.trim(),
-      quote: tForm.quote.trim(),
-      trip_label: tForm.trip_label.trim(),
-      rating: Number(tForm.rating) || 5,
-      is_demo: tForm.is_demo,
-      is_published: tForm.is_published,
-      sort_order: testimonials.length + 1,
-    };
-    const { error: err } = tForm.isNew
-      ? await supabase.from("testimonials").insert(payload)
-      : await supabase.from("testimonials").update(payload).eq("id", tForm.id);
-    if (err) return setError(err.message);
+  function resetTestimonial() {
     setTForm({
       isNew: true,
       id: "",
@@ -743,8 +745,82 @@ export function ReviewsGalleryTab({
       is_demo: false,
       is_published: true,
     });
+    setTmUrl("");
+    setTmCaption("");
+  }
+
+  async function saveTestimonial(e: FormEvent) {
+    e.preventDefault();
+    setError("");
+    const id = (tForm.id || slugifyId(`${tForm.name}-${Date.now()}`)).trim();
+    const payload = {
+      id,
+      name: tForm.name.trim(),
+      quote: tForm.quote.trim(),
+      trip_label: tForm.trip_label.trim(),
+      rating: Number(tForm.rating) || 5,
+      is_demo: tForm.is_demo,
+      is_published: tForm.is_published,
+      sort_order: tForm.isNew
+        ? testimonials.length + 1
+        : (testimonials.find((t) => t.id === id)?.sort_order ??
+          testimonials.length + 1),
+    };
+    const { error: err } = tForm.isNew
+      ? await supabase.from("testimonials").insert(payload)
+      : await supabase.from("testimonials").update(payload).eq("id", tForm.id);
+    if (err) return setError(err.message);
+    setTForm({ ...tForm, isNew: false, id });
     await load();
-    onSaved("Testimoni disimpan.");
+    onSaved("Testimoni disimpan. Kamu bisa langsung tambah foto/video di bawah.");
+  }
+
+  async function handleTestimonialMediaUpload(file: File | undefined) {
+    if (!file || tForm.isNew) return;
+    setUploadingTm(true);
+    setError("");
+    try {
+      const detectedType: "image" | "video" = file.type.startsWith("video/")
+        ? "video"
+        : "image";
+      const { publicUrl } = await uploadToStorage(file, "testimonials");
+      const current = testimonials.find((t) => t.id === tForm.id);
+      const { error: err } = await supabase.from("testimonial_media").insert({
+        testimonial_id: tForm.id,
+        media_type: detectedType,
+        url: publicUrl,
+        caption: tmCaption.trim() || null,
+        sort_order: (current?.media?.length ?? 0) + 1,
+      });
+      if (err) throw Error(err.message);
+      setTmCaption("");
+      await load();
+      onSaved(
+        `${detectedType === "video" ? "Video" : "Foto"} testimoni diunggah.`,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Upload gagal.");
+    } finally {
+      setUploadingTm(false);
+    }
+  }
+
+  async function addTestimonialMediaUrl() {
+    if (tForm.isNew || !tmUrl.trim()) return;
+    setError("");
+    const current = testimonials.find((t) => t.id === tForm.id);
+    const { error: err } = await supabase.from("testimonial_media").insert({
+      testimonial_id: tForm.id,
+      media_type: tmType,
+      url: tmUrl.trim(),
+      caption: tmCaption.trim() || null,
+      sort_order: (current?.media?.length ?? 0) + 1,
+    });
+    if (err) return setError(err.message);
+    setTmUrl("");
+    setTmCaption("");
+    await load();
+    onSaved("Media testimoni ditambahkan.");
   }
 
   async function addGalleryItem(e: FormEvent) {
@@ -801,10 +877,22 @@ export function ReviewsGalleryTab({
       {error && <div className="cms-alert error">{error}</div>}
       <div className="cms-layout">
         <div className="cms-card">
-          <h3>Testimoni ({testimonials.length})</h3>
+          <div className="cms-actions" style={{ marginBottom: 12 }}>
+            <h3 style={{ margin: 0 }}>Testimoni ({testimonials.length})</h3>
+            <button
+              type="button"
+              className="cms-btn ghost"
+              onClick={resetTestimonial}
+            >
+              <Plus size={15} /> Baru
+            </button>
+          </div>
           <div className="cms-list">
             {testimonials.map((t) => (
-              <div key={t.id} className="cms-list-item">
+              <div
+                key={t.id}
+                className={`cms-list-item ${!tForm.isNew && tForm.id === t.id ? "active" : ""}`}
+              >
                 <button
                   type="button"
                   style={{ textAlign: "left", flex: 1 }}
@@ -822,7 +910,7 @@ export function ReviewsGalleryTab({
                   }
                 >
                   <h4>
-                    {t.name} ({t.rating}★)
+                    {t.name} ({t.rating}★) · {t.media?.length ?? 0} media
                   </h4>
                   <p>{t.quote}</p>
                 </button>
@@ -831,6 +919,7 @@ export function ReviewsGalleryTab({
                   className="cms-btn danger"
                   onClick={async () => {
                     await supabase.from("testimonials").delete().eq("id", t.id);
+                    if (tForm.id === t.id) resetTestimonial();
                     await load();
                     onSaved("Testimoni dihapus.");
                   }}
@@ -911,6 +1000,106 @@ export function ReviewsGalleryTab({
               <Save size={15} /> Simpan Testimoni
             </button>
           </form>
+
+          {!tForm.isNew && (
+            <div className="cms-subbox" style={{ marginTop: 18 }}>
+              <div className="cms-actions">
+                <strong>Foto &amp; Video Testimoni</strong>
+                <label className="cms-btn ghost" style={{ cursor: "pointer" }}>
+                  <Upload size={15} />
+                  {uploadingTm
+                    ? "Mengunggah..."
+                    : "Upload Foto / Video (Storage)"}
+                  <input
+                    type="file"
+                    accept="image/*,video/*"
+                    hidden
+                    disabled={uploadingTm}
+                    onChange={(e) =>
+                      handleTestimonialMediaUpload(e.target.files?.[0])
+                    }
+                  />
+                </label>
+              </div>
+              {(
+                testimonials.find((t) => t.id === tForm.id)?.media ?? []
+              )
+                .slice()
+                .sort((a, b) => a.sort_order - b.sort_order)
+                .map((m) => (
+                  <div key={m.id} className="cms-list-item">
+                    <div style={{ flex: 1 }}>
+                      {m.media_type === "video" ? (
+                        <video
+                          src={assetUrl(m.url)}
+                          controls
+                          style={{
+                            width: "100%",
+                            maxHeight: 150,
+                            borderRadius: 8,
+                            background: "#111511",
+                          }}
+                        />
+                      ) : (
+                        <img
+                          className="cms-preview-img"
+                          src={assetUrl(m.url)}
+                          alt={m.caption || "Foto testimoni"}
+                        />
+                      )}
+                      <p style={{ marginTop: 6 }}>
+                        [{m.media_type.toUpperCase()}] {m.caption || m.url}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className="cms-btn danger"
+                      onClick={async () => {
+                        const { error: err } = await supabase
+                          .from("testimonial_media")
+                          .delete()
+                          .eq("id", m.id);
+                        if (err) return setError(err.message);
+                        await load();
+                        onSaved("Media testimoni dihapus.");
+                      }}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                ))}
+              <div className="cms-form-row">
+                <select
+                  value={tmType}
+                  onChange={(e) =>
+                    setTmType(e.target.value as "image" | "video")
+                  }
+                >
+                  <option value="image">Foto (URL)</option>
+                  <option value="video">Video (MP4 / YouTube URL)</option>
+                </select>
+                <input
+                  value={tmCaption}
+                  onChange={(e) => setTmCaption(e.target.value)}
+                  placeholder="Caption opsional"
+                />
+              </div>
+              <div className="cms-form-row">
+                <input
+                  value={tmUrl}
+                  onChange={(e) => setTmUrl(e.target.value)}
+                  placeholder="https://... (foto, mp4, atau link YouTube)"
+                />
+                <button
+                  type="button"
+                  className="cms-btn olive"
+                  onClick={addTestimonialMediaUrl}
+                >
+                  <Plus size={14} /> Tambah URL Media
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -1051,6 +1240,17 @@ export function ReviewsGalleryTab({
   );
 }
 
+interface LegalDocRow {
+  id: string;
+  title: string;
+  document_number: string | null;
+  status: string;
+  url: string;
+  file_type: "pdf" | "image" | "link";
+  is_published: boolean;
+  sort_order: number;
+}
+
 export function CompanySettingsTab({
   onSaved,
 }: {
@@ -1071,17 +1271,15 @@ export function CompanySettingsTab({
     instagram: "",
     hours: "",
   });
-  const [legals, setLegals] = useState<
-    Array<{
-      id: string;
-      title: string;
-      document_number: string | null;
-      status: string;
-      url: string;
-      is_published: boolean;
-      sort_order: number;
-    }>
-  >([]);
+  const [legals, setLegals] = useState<LegalDocRow[]>([]);
+  const [newLegal, setNewLegal] = useState({
+    title: "",
+    document_number: "",
+    status: "Dokumen terverifikasi",
+    url: "",
+    file_type: "pdf" as "pdf" | "image" | "link",
+  });
+  const [uploadingLegalId, setUploadingLegalId] = useState<string | null>(null);
   const [error, setError] = useState("");
 
   async function load() {
@@ -1095,12 +1293,70 @@ export function CompanySettingsTab({
     if (lgRes.error) return setError(lgRes.error.message);
     if (coRes.data) setCompany(coRes.data);
     if (ctRes.data) setContact(ctRes.data);
-    setLegals(lgRes.data ?? []);
+    setLegals((lgRes.data as LegalDocRow[]) ?? []);
   }
 
   useEffect(() => {
     void load();
   }, []);
+
+  async function handleLegalUpload(
+    targetId: string | "new",
+    file: File | undefined,
+  ) {
+    if (!file) return;
+    setUploadingLegalId(targetId);
+    setError("");
+    try {
+      const { publicUrl } = await uploadToStorage(file, "legal");
+      const isPdf =
+        file.type === "application/pdf" ||
+        file.name.toLowerCase().endsWith(".pdf");
+      const fileType: "pdf" | "image" = isPdf ? "pdf" : "image";
+      if (targetId === "new") {
+        setNewLegal((prev) => ({ ...prev, url: publicUrl, file_type: fileType }));
+      } else {
+        setLegals((prev) =>
+          prev.map((doc) =>
+            doc.id === targetId
+              ? { ...doc, url: publicUrl, file_type: fileType }
+              : doc,
+          ),
+        );
+      }
+      onSaved("File legalitas berhasil diunggah. Klik Simpan Dokumen untuk menerapkan.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Upload legalitas gagal.");
+    } finally {
+      setUploadingLegalId(null);
+    }
+  }
+
+  async function addLegalDocument(e: FormEvent) {
+    e.preventDefault();
+    setError("");
+    const id = slugifyId(`${newLegal.title}-${Date.now()}`);
+    const { error: err } = await supabase.from("legal_documents").insert({
+      id,
+      title: newLegal.title.trim(),
+      document_number: newLegal.document_number.trim() || null,
+      status: newLegal.status.trim(),
+      url: newLegal.url.trim(),
+      file_type: newLegal.file_type,
+      is_published: true,
+      sort_order: legals.length + 1,
+    });
+    if (err) return setError(err.message);
+    setNewLegal({
+      title: "",
+      document_number: "",
+      status: "Dokumen terverifikasi",
+      url: "",
+      file_type: "pdf",
+    });
+    await load();
+    onSaved("Dokumen legalitas baru ditambahkan.");
+  }
 
   async function saveCompany(e: FormEvent) {
     e.preventDefault();
@@ -1244,13 +1500,58 @@ export function CompanySettingsTab({
       </div>
 
       <div className="cms-card">
-        <h3>Dokumen Legalitas</h3>
+        <h3>Dokumen Legalitas (Upload PDF / Foto Surat)</h3>
         <div className="cms-form">
           {legals.map((doc) => (
             <div key={doc.id} className="cms-subbox">
+              <div className="cms-actions">
+                <strong>
+                  {doc.title} <small>({doc.id})</small>
+                </strong>
+                <div className="cms-topbar-actions">
+                  <label className="cms-btn ghost" style={{ cursor: "pointer" }}>
+                    <Upload size={14} />
+                    {uploadingLegalId === doc.id
+                      ? "Mengunggah..."
+                      : "Upload PDF / Foto"}
+                    <input
+                      type="file"
+                      accept="application/pdf,image/*"
+                      hidden
+                      disabled={uploadingLegalId === doc.id}
+                      onChange={(e) =>
+                        handleLegalUpload(doc.id, e.target.files?.[0])
+                      }
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="cms-btn danger"
+                    onClick={async () => {
+                      if (!confirm(`Hapus dokumen ${doc.title}?`)) return;
+                      const { error: err } = await supabase
+                        .from("legal_documents")
+                        .delete()
+                        .eq("id", doc.id);
+                      if (err) return setError(err.message);
+                      await load();
+                      onSaved(`Dokumen ${doc.title} dihapus.`);
+                    }}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              </div>
+              {doc.url && doc.file_type === "image" && (
+                <img
+                  className="cms-preview-img"
+                  src={assetUrl(doc.url)}
+                  alt={doc.title}
+                />
+              )}
               <div className="cms-form-row">
                 <label className="cms-field">
-                  Judul ({doc.id})
+                  Judul Dokumen
                   <input
                     value={doc.title}
                     onChange={(e) =>
@@ -1262,6 +1563,49 @@ export function CompanySettingsTab({
                     }
                   />
                 </label>
+                <label className="cms-field">
+                  Nomor Dokumen (opsional)
+                  <input
+                    value={doc.document_number ?? ""}
+                    onChange={(e) =>
+                      setLegals(
+                        legals.map((x) =>
+                          x.id === doc.id
+                            ? { ...x, document_number: e.target.value }
+                            : x,
+                        ),
+                      )
+                    }
+                    placeholder="No. AHU / NIB / SIUP"
+                  />
+                </label>
+                <label className="cms-field">
+                  Jenis File
+                  <select
+                    value={doc.file_type || "pdf"}
+                    onChange={(e) =>
+                      setLegals(
+                        legals.map((x) =>
+                          x.id === doc.id
+                            ? {
+                                ...x,
+                                file_type: e.target.value as
+                                  | "pdf"
+                                  | "image"
+                                  | "link",
+                              }
+                            : x,
+                        ),
+                      )
+                    }
+                  >
+                    <option value="pdf">File PDF</option>
+                    <option value="image">Foto Surat</option>
+                    <option value="link">Link Eksternal</option>
+                  </select>
+                </label>
+              </div>
+              <div className="cms-form-row">
                 <label className="cms-field">
                   Status / Keterangan
                   <input
@@ -1278,7 +1622,7 @@ export function CompanySettingsTab({
                   />
                 </label>
                 <label className="cms-field">
-                  URL Dokumen
+                  URL Dokumen / Hasil Upload
                   <input
                     value={doc.url}
                     onChange={(e) =>
@@ -1291,7 +1635,23 @@ export function CompanySettingsTab({
                   />
                 </label>
               </div>
-              <div>
+              <div className="cms-actions">
+                <label className="cms-checkbox">
+                  <input
+                    type="checkbox"
+                    checked={doc.is_published}
+                    onChange={(e) =>
+                      setLegals(
+                        legals.map((x) =>
+                          x.id === doc.id
+                            ? { ...x, is_published: e.target.checked }
+                            : x,
+                        ),
+                      )
+                    }
+                  />
+                  Tampilkan di web
+                </label>
                 <button
                   type="button"
                   className="cms-btn primary"
@@ -1300,8 +1660,11 @@ export function CompanySettingsTab({
                       .from("legal_documents")
                       .update({
                         title: doc.title,
+                        document_number: doc.document_number?.trim() || null,
                         status: doc.status,
                         url: doc.url,
+                        file_type: doc.file_type || "pdf",
+                        is_published: doc.is_published,
                       })
                       .eq("id", doc.id);
                     if (err) return setError(err.message);
@@ -1313,6 +1676,94 @@ export function CompanySettingsTab({
               </div>
             </div>
           ))}
+
+          <form className="cms-subbox" onSubmit={addLegalDocument}>
+            <div className="cms-actions">
+              <strong>Tambah Dokumen Legalitas Baru</strong>
+              <label className="cms-btn ghost" style={{ cursor: "pointer" }}>
+                <Upload size={14} />
+                {uploadingLegalId === "new"
+                  ? "Mengunggah..."
+                  : "Upload PDF / Foto"}
+                <input
+                  type="file"
+                  accept="application/pdf,image/*"
+                  hidden
+                  disabled={uploadingLegalId === "new"}
+                  onChange={(e) =>
+                    handleLegalUpload("new", e.target.files?.[0])
+                  }
+                />
+              </label>
+            </div>
+            <div className="cms-form-row">
+              <label className="cms-field">
+                Judul Dokumen Baru
+                <input
+                  value={newLegal.title}
+                  onChange={(e) =>
+                    setNewLegal({ ...newLegal, title: e.target.value })
+                  }
+                  placeholder="Misal: NIB / Akta Pendirian / TDUP"
+                  required
+                />
+              </label>
+              <label className="cms-field">
+                Nomor Dokumen
+                <input
+                  value={newLegal.document_number}
+                  onChange={(e) =>
+                    setNewLegal({
+                      ...newLegal,
+                      document_number: e.target.value,
+                    })
+                  }
+                />
+              </label>
+              <label className="cms-field">
+                Jenis File
+                <select
+                  value={newLegal.file_type}
+                  onChange={(e) =>
+                    setNewLegal({
+                      ...newLegal,
+                      file_type: e.target.value as "pdf" | "image" | "link",
+                    })
+                  }
+                >
+                  <option value="pdf">File PDF</option>
+                  <option value="image">Foto Surat</option>
+                  <option value="link">Link Eksternal</option>
+                </select>
+              </label>
+            </div>
+            <div className="cms-form-row">
+              <label className="cms-field">
+                Status / Keterangan
+                <input
+                  value={newLegal.status}
+                  onChange={(e) =>
+                    setNewLegal({ ...newLegal, status: e.target.value })
+                  }
+                  required
+                />
+              </label>
+              <label className="cms-field">
+                URL File (otomatis terisi setelah upload)
+                <input
+                  value={newLegal.url}
+                  onChange={(e) =>
+                    setNewLegal({ ...newLegal, url: e.target.value })
+                  }
+                />
+              </label>
+            </div>
+            <div>
+              <button className="cms-btn olive">
+                <Plus size={14} /> Tambah Dokumen Legalitas
+              </button>
+            </div>
+          </form>
         </div>
       </div>
     </div>
