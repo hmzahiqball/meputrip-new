@@ -57,8 +57,11 @@ export function useFormGuard(
       submitted.current = event.target as HTMLFormElement;
     };
     const onClick = (event: MouseEvent) => {
+      // Selectable list entries only: `button.cms-list-item`, or the plain
+      // select button inside a div item (testimonials). Delete buttons
+      // (.cms-btn) inside sub-rows such as itinerary items are not guarded.
       const trigger = (event.target as HTMLElement).closest(
-        ".cms-list-item, .cms-tab, [data-discards-form]",
+        "button.cms-list-item, .cms-list-item > button:not(.cms-btn), .cms-tab, [data-discards-form]",
       );
       if (!trigger || !isDirty()) return;
       if (!window.confirm(DISCARD_MESSAGE)) {
