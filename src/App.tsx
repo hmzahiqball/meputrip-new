@@ -9,10 +9,10 @@ import Explorer from "./sections/Explorer";
 import TripSections from "./sections/TripSections";
 import Footer from "./components/Footer";
 import { usePageRoute } from "./hooks/usePageRoute";
-import { pages } from "./utils/navigation";
 import { useTravelData } from "./hooks/useTravelData";
 import { config } from "./config/site";
 import { mapLink } from "./utils/mapLink";
+import { applySeoToDocument, resolveSeoMetadata } from "./utils/seo";
 import type { Destination, TripPackage } from "./types/travel";
 
 const IndustryCatalog = lazy(() => import("./sections/IndustryCatalog"));
@@ -32,10 +32,10 @@ export default function App() {
     [inquiry, setInquiry] = useState<string | null>(null);
 
   useEffect(() => {
-    document.title =
-      page === "__cms__"
-        ? "Studio CMS | Meputrip"
-        : `${pages.find((item) => item.id === page)?.label} | Meputrip`;
+    applySeoToDocument(resolveSeoMetadata(route, data));
+  }, [route, data]);
+
+  useEffect(() => {
     setTrip(null);
     setDestination(null);
     setInquiry(null);

@@ -12,6 +12,7 @@ import { useFormGuard } from "./useFormGuard";
 import InquiriesTab from "./inquiries/InquiriesTab";
 import MediaLibraryTab from "./media/MediaLibraryTab";
 import HistoryTab from "./history/HistoryTab";
+import SeoSettingsTab from "./SeoSettingsTab";
 import "./cms.css";
 
 type TabId =
@@ -23,6 +24,7 @@ type TabId =
   | "reviews"
   | "media"
   | "history"
+  | "seo"
   | "company";
 
 const TABS: Array<{ id: TabId; label: string }> = [
@@ -34,11 +36,12 @@ const TABS: Array<{ id: TabId; label: string }> = [
   { id: "reviews", label: "Ulasan, Galeri & PDF" },
   { id: "media", label: "Media" },
   { id: "history", label: "Riwayat" },
+  { id: "seo", label: "Google SEO" },
   { id: "company", label: "Profil, Legal & Kontak" },
 ];
 
-// Company identity and legal documents are owner-only (007).
-const OWNER_TABS = new Set<TabId>(["company"]);
+// Company identity, legal documents, and global SEO are owner-only (007/008).
+const OWNER_TABS = new Set<TabId>(["company", "seo"]);
 
 export default function CmsPage({
   onDataChanged,
@@ -329,6 +332,9 @@ export default function CmsPage({
       {tab === "reviews" && <ReviewsGalleryTab onSaved={handleSaved} />}
       {tab === "media" && <MediaLibraryTab onSaved={handleSaved} />}
       {tab === "history" && <HistoryTab onSaved={handleSaved} />}
+      {tab === "seo" && role !== "editor" && (
+        <SeoSettingsTab onSaved={handleSaved} />
+      )}
       {tab === "company" && role !== "editor" && (
         <CompanySettingsTab onSaved={handleSaved} />
       )}

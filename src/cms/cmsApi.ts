@@ -57,7 +57,8 @@ export async function uploadToStorage(
     | "gallery"
     | "pdfs"
     | "testimonials"
-    | "legal",
+    | "legal"
+    | "seo",
 ): Promise<{
   publicUrl: string;
   storagePath: string;
