@@ -10,6 +10,23 @@
       content="Prototype Meputrip — pilih pulau, temukan inspirasi perjalanan Indonesia."
     />
     <title>Meputrip — Cerita dimulai dari sini</title>
+    <script>
+      (() => {
+        try {
+          const saved = localStorage.getItem("meputrip-theme");
+          const theme = saved === "light" || saved === "dark" ? saved : "dark";
+          document.documentElement.dataset.theme = theme;
+          const meta = document.querySelector('meta[name="theme-color"]');
+          if (meta)
+            meta.setAttribute(
+              "content",
+              theme === "light" ? "#f2f4ec" : "#111411",
+            );
+        } catch {
+          document.documentElement.dataset.theme = "dark";
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

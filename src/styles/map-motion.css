@@ -19,9 +19,9 @@
   opacity: 0.7;
 }
 .map-scan {
-  stroke: #c5d1ac;
+  stroke: var(--map-scan);
   stroke-width: 1;
-  stroke-opacity: 0.2;
+  stroke-opacity: 0.25;
   opacity: 0;
   pointer-events: none;
 }
@@ -52,12 +52,12 @@
   gap: 7px;
   min-height: 44px;
   padding: 6px 0 6px 12px;
-  color: #bec7b1;
+  color: var(--stage-muted);
   font-size: 10px;
   letter-spacing: 0.2px;
 }
 .map-replay:hover {
-  color: #fff;
+  color: var(--stage-text);
 }
 .map-bottomline {
   gap: 14px;

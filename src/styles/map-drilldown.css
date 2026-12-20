@@ -36,7 +36,7 @@
   display: none;
 }
 .map-stage.is-focused .island-group:not(.selected) {
-  opacity: 0.07;
+  opacity: var(--map-dim-opacity);
 }
 .map-stage.is-focused .island {
   pointer-events: none;
@@ -58,16 +58,17 @@
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  border: 1px solid #ffffff35;
+  border: 1px solid var(--stage-border-strong);
   border-radius: 3px;
   min-height: 44px;
   padding: 10px 15px;
   font-size: 11px;
-  color: #e1e6d8;
+  color: var(--stage-text);
   white-space: nowrap;
 }
 .map-back:hover {
-  border-color: #fff;
+  border-color: var(--stage-text);
+  background: var(--stage-hover);
 }
 .map-drilldown-toolbar h2 {
   font-size: 26px;
@@ -75,12 +76,12 @@
 }
 .map-drilldown-toolbar p {
   font-size: 11px;
-  color: #a8b29a;
+  color: var(--stage-muted);
   margin-top: 6px;
 }
 .map-city-total {
   margin-left: auto;
-  color: #a8b29a;
+  color: var(--stage-muted);
   font-size: 10px;
   white-space: nowrap;
 }
@@ -92,14 +93,14 @@
   opacity: 1;
 }
 .city-leader {
-  stroke: #cdd8bd;
+  stroke: var(--map-leader);
   stroke-width: 1;
-  stroke-opacity: 0.65;
+  stroke-opacity: 0.7;
   pointer-events: none;
 }
 .city-anchor {
-  fill: white;
-  stroke: #222b1d;
+  fill: var(--map-anchor-fill);
+  stroke: var(--map-anchor-stroke);
   stroke-width: 2;
   pointer-events: none;
 }
@@ -108,8 +109,8 @@
   outline: none;
 }
 .city-callout rect {
-  fill: #172015;
-  stroke: #697548;
+  fill: var(--map-callout-bg);
+  stroke: var(--map-callout-border);
   stroke-width: 1;
   transition:
     fill 0.2s,
@@ -117,15 +118,15 @@
 }
 .city-callout:hover rect,
 .city-callout:focus-visible rect {
-  fill: #34402a;
-  stroke: white;
+  fill: var(--map-callout-hover);
+  stroke: var(--stage-text);
   stroke-width: 2;
 }
 .city-callout:focus-visible {
   outline: none;
 }
 .city-name {
-  fill: white;
+  fill: var(--map-callout-text);
   font:
     600 12px "Segoe UI",
     Arial,
@@ -133,7 +134,7 @@
   pointer-events: none;
 }
 .city-count {
-  fill: #bdc9ad;
+  fill: var(--map-callout-sub);
   font:
     9px "Segoe UI",
     Arial,
@@ -145,6 +146,7 @@
   stroke: #fff;
   stroke-width: 2;
 }
+.city-marker.active .city-name,
 .city-marker.active .city-count {
   fill: #fff;
 }
@@ -153,11 +155,11 @@
   stroke: #fff;
 }
 .map-city-directory {
-  border-top: 1px solid #ffffff20;
+  border-top: 1px solid var(--stage-border);
   padding: 18px 0 16px;
 }
 .map-city-directory > .eyebrow {
-  color: #abb69b;
+  color: var(--stage-eyebrow);
   font-size: 9px;
   margin-bottom: 13px;
 }
@@ -172,15 +174,15 @@
   align-items: center;
   text-align: left;
   gap: 10px;
-  border: 1px solid #ffffff25;
+  border: 1px solid var(--stage-border);
   border-radius: 3px;
   padding: 9px 12px;
-  color: #e1e7d9;
+  color: var(--stage-text);
   font-size: 12px;
 }
 .map-city-list button:hover {
-  background: #ffffff0a;
-  border-color: #8b9b74;
+  background: var(--stage-hover);
+  border-color: var(--olive);
 }
 .map-city-list button.active {
   background: #f50f0b;
@@ -190,7 +192,7 @@
 .map-city-list small {
   display: block;
   font-size: 9px;
-  color: #a3af93;
+  color: var(--stage-muted);
   margin-top: 2px;
 }
 .map-city-list .active small {
@@ -198,17 +200,17 @@
 }
 .city-list-count {
   margin-left: auto;
-  border-left: 1px solid #ffffff20;
+  border-left: 1px solid var(--stage-border);
   padding-left: 12px;
   font-size: 12px;
 }
 .map-location-note {
-  color: #b6c0a8;
+  color: var(--stage-muted);
   font-size: 12px;
   margin: 12px 0;
 }
 .map-attribution {
-  color: #89947c;
+  color: var(--stage-subtle);
   font-size: 8px;
   text-align: right;
   padding-bottom: 12px;

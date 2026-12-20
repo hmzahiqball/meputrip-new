@@ -214,10 +214,9 @@ export default function IndonesiaMap({
               patternUnits="userSpaceOnUse"
             >
               <path
+                className="map-grid-line"
                 d="M52 0H0V52"
                 fill="none"
-                stroke="#ffffff"
-                strokeOpacity=".035"
               />
             </pattern>
           </defs>
@@ -390,8 +389,14 @@ export default function IndonesiaMap({
             className="map-compass"
           >
             <path d="M0 -20L5 0L0 18L-5 0Z" fill="#697548" />
-            <path d="M0 -20V18" stroke="#fff" strokeOpacity=".6" />
-            <text x="0" y="-28" textAnchor="middle" fill="#aaa" fontSize="10">
+            <path d="M0 -20V18" className="map-compass-line" />
+            <text
+              x="0"
+              y="-28"
+              textAnchor="middle"
+              className="map-compass-text"
+              fontSize="10"
+            >
               N
             </text>
           </g>
