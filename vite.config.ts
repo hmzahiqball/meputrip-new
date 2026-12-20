@@ -2,6 +2,6 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 export default defineConfig({
-  base: "/meputrip-new/",
+  base: "/",
   plugins: [react(), tailwindcss()],
 });
