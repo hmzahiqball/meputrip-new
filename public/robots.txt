@@ -1,0 +1,13 @@
+# Robots.txt untuk Mepu Trip Travel (https://meputrip.com/)
+
+User-agent: *
+Allow: /
+
+# Blokir rute CMS / admin agar tidak terindeks mesin pencari
+# (Perlindungan utama rute hash CMS juga ditegakkan lewat meta robots noindex, nofollow)
+Disallow: /studio-mepu-dev
+Disallow: /admin
+Disallow: /cms
+Disallow: /studio
+
+Sitemap: https://meputrip.com/sitemap.xml

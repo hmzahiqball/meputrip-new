@@ -3,6 +3,8 @@ import type {
   Destination,
   IndustrySite,
   PhotoCredit,
+  SeoPageOverride,
+  SeoSettings,
   TravelData,
   TravelRepository,
   TripPackage,
@@ -282,6 +284,7 @@ export const supabaseRepository: TravelRepository = {
       indProgSitesRes,
       galleryRes,
       pdfsRes,
+      seoRes,
     ] = await Promise.all([
       withSignal(
         supabase
@@ -375,6 +378,13 @@ export const supabaseRepository: TravelRepository = {
           .select("id, category, title, file_url, version")
           .eq("is_published", true),
       ),
+      withSignal(
+        supabase
+          .from("seo_settings")
+          .select(
+            "site_url, site_name, default_title, default_description, keywords, og_image_url, twitter_handle, google_site_verification, robots_directive, agency_legal_name, price_range, area_served, page_overrides",
+          ),
+      ).maybeSingle(),
     ]);
 
     for (const res of [
@@ -624,6 +634,31 @@ export const supabaseRepository: TravelRepository = {
       version: p.version,
     }));
 
+    // Optional until migration 008_seo_settings.sql is executed.
+    const seo: SeoSettings | undefined =
+      !seoRes.error && seoRes.data
+        ? {
+            siteUrl: seoRes.data.site_url,
+            siteName: seoRes.data.site_name,
+            defaultTitle: seoRes.data.default_title,
+            defaultDescription: seoRes.data.default_description,
+            keywords: seoRes.data.keywords,
+            ogImageUrl: seoRes.data.og_image_url,
+            twitterHandle: seoRes.data.twitter_handle,
+            googleSiteVerification: seoRes.data.google_site_verification,
+            robotsDirective:
+              seoRes.data.robots_directive === "noindex, nofollow"
+                ? "noindex, nofollow"
+                : "index, follow",
+            agencyLegalName: seoRes.data.agency_legal_name,
+            priceRange: seoRes.data.price_range,
+            areaServed: seoRes.data.area_served,
+            pageOverrides:
+              (seoRes.data.page_overrides as Record<string, SeoPageOverride>) ??
+              {},
+          }
+        : undefined;
+
     return validateData({
       regions,
       cities,
@@ -636,6 +671,7 @@ export const supabaseRepository: TravelRepository = {
       industry: { programs, sites: siteMap },
       documentation,
       catalogPdfs,
+      ...(seo ? { seo } : {}),
     });
   },
 };

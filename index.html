@@ -5,11 +5,108 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/png" href="/images/logo_mepu.png" />
     <meta name="theme-color" content="#111411" />
+
+    <!-- Primary SEO Meta Tags -->
+    <title>
+      Mepu Trip Travel — Wisata Edukatif, Kunjungan Industri &amp; Open Trip
+      Indonesia
+    </title>
     <meta
       name="description"
-      content="Prototype Meputrip — pilih pulau, temukan inspirasi perjalanan Indonesia."
+      content="Jelajahi 100+ destinasi wisata alam Pulau Jawa, paket open &amp; private trip Indonesia, serta program kunjungan industri kampus &amp; sekolah bersama PT Mepu Trip Travel."
     />
-    <title>Meputrip — Cerita dimulai dari sini</title>
+    <meta
+      name="keywords"
+      content="travel indonesia, kunjungan industri pulau jawa, wisata alam jawa, open trip indonesia, private trip kampus, agen perjalanan bandung, mepu trip travel"
+    />
+    <meta name="author" content="PT Mepu Trip Travel" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://meputrip.com/" />
+
+    <!-- Open Graph / WhatsApp / Facebook -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="id_ID" />
+    <meta property="og:site_name" content="Mepu Trip Travel" />
+    <meta
+      property="og:title"
+      content="Mepu Trip Travel — Wisata Edukatif, Kunjungan Industri &amp; Open Trip Indonesia"
+    />
+    <meta
+      property="og:description"
+      content="Rencanakan perjalanan wisata alam, paket open &amp; private trip, dan kunjungan industri sesuai program studi di Indonesia bersama PT Mepu Trip Travel."
+    />
+    <meta property="og:url" content="https://meputrip.com/" />
+    <meta property="og:image" content="https://meputrip.com/images/bromo.jpg" />
+    <meta
+      property="og:image:alt"
+      content="Panorama wisata Indonesia bersama Mepu Trip Travel"
+    />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="@meputrip.travel" />
+    <meta
+      name="twitter:title"
+      content="Mepu Trip Travel — Wisata Edukatif &amp; Kunjungan Industri Indonesia"
+    />
+    <meta
+      name="twitter:description"
+      content="Katalog wisata alam Pulau Jawa, open &amp; private trip Nusantara, dan kunjungan industri 12 jurusan kampus bersama PT Mepu Trip Travel."
+    />
+    <meta
+      name="twitter:image"
+      content="https://meputrip.com/images/bromo.jpg"
+    />
+
+    <!-- Static Baseline JSON-LD (enriched dynamically from Supabase) -->
+    <script type="application/ld+json" id="meputrip-jsonld">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "TravelAgency",
+            "@id": "https://meputrip.com/#organization",
+            "name": "Mepu Trip Travel",
+            "legalName": "PT Mepu Trip Travel",
+            "url": "https://meputrip.com/",
+            "logo": "https://meputrip.com/images/logo_mepu.png",
+            "image": "https://meputrip.com/images/bromo.jpg",
+            "description": "Jasa perjalanan wisata edukatif, kunjungan industri kampus & sekolah, serta open & private trip di Indonesia.",
+            "areaServed": "Indonesia",
+            "priceRange": "Rp550.000 - Rp3.500.000",
+            "sameAs": ["https://www.instagram.com/meputrip.travel/"]
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://meputrip.com/#website",
+            "url": "https://meputrip.com/",
+            "name": "Mepu Trip Travel",
+            "inLanguage": "id-ID",
+            "publisher": {
+              "@id": "https://meputrip.com/#organization"
+            }
+          }
+        ]
+      }
+    </script>
+
+    <script>
+      (() => {
+        try {
+          const saved = localStorage.getItem("meputrip-theme");
+          const theme = saved === "light" || saved === "dark" ? saved : "dark";
+          document.documentElement.dataset.theme = theme;
+          const meta = document.querySelector('meta[name="theme-color"]');
+          if (meta)
+            meta.setAttribute(
+              "content",
+              theme === "light" ? "#f2f4ec" : "#111411",
+            );
+        } catch {
+          document.documentElement.dataset.theme = "dark";
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

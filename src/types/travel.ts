@@ -151,6 +151,25 @@ export interface CatalogPdf {
   fileUrl: string;
   version: string;
 }
+export interface SeoPageOverride {
+  title?: string;
+  description?: string;
+}
+export interface SeoSettings {
+  siteUrl: string;
+  siteName: string;
+  defaultTitle: string;
+  defaultDescription: string;
+  keywords: string;
+  ogImageUrl: string;
+  twitterHandle: string;
+  googleSiteVerification: string;
+  robotsDirective: "index, follow" | "noindex, nofollow";
+  agencyLegalName: string;
+  priceRange: string;
+  areaServed: string;
+  pageOverrides: Record<string, SeoPageOverride>;
+}
 export interface CoreTravelData {
   regions: Region[];
   cities: City[];
@@ -165,6 +184,7 @@ export interface TravelData extends CoreTravelData {
   industry?: IndustryCatalogData;
   documentation?: DocumentationItem[];
   catalogPdfs?: CatalogPdf[];
+  seo?: SeoSettings;
 }
 export interface TravelRepository {
   load(signal?: AbortSignal): Promise<TravelData>;
