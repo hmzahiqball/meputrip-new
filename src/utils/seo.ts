@@ -2,7 +2,7 @@ import type { SeoSettings, TravelData, TripPackage } from "../types/travel";
 import type { PageId, Route } from "./navigation";
 
 export const DEFAULT_SEO: SeoSettings = {
-  siteUrl: "https://hmzahiqball.github.io/meputrip-new/",
+  siteUrl: "https://meputrip.com/",
   siteName: "Mepu Trip Travel",
   defaultTitle:
     "Mepu Trip Travel — Wisata Edukatif, Kunjungan Industri & Open Trip Indonesia",

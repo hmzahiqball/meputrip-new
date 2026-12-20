@@ -1,6 +1,4 @@
-# Robots.txt untuk Mepu Trip Travel
-# Catatan: Jika suatu saat memakai custom domain, perbarui URL Sitemap di bawah
-# dan sesuaikan di CMS tab SEO.
+# Robots.txt untuk Mepu Trip Travel (https://meputrip.com/)
 
 User-agent: *
 Allow: /
@@ -8,9 +6,8 @@ Allow: /
 # Blokir rute CMS / admin agar tidak terindeks mesin pencari
 # (Perlindungan utama rute hash CMS juga ditegakkan lewat meta robots noindex, nofollow)
 Disallow: /studio-mepu-dev
-Disallow: /meputrip-new/studio-mepu-dev
 Disallow: /admin
 Disallow: /cms
 Disallow: /studio
 
-Sitemap: https://hmzahiqball.github.io/meputrip-new/sitemap.xml
+Sitemap: https://meputrip.com/sitemap.xml

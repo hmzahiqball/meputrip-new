@@ -218,7 +218,7 @@ export default function SeoSettingsTab({
                     onChange={(e) =>
                       setForm({ ...form, siteUrl: e.target.value })
                     }
-                    placeholder="https://hmzahiqball.github.io/meputrip-new/"
+                    placeholder="https://meputrip.com/"
                     required
                   />
                 </label>

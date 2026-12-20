@@ -9,7 +9,7 @@
 
 create table if not exists public.seo_settings (
   id boolean primary key default true check (id = true),
-  site_url text not null default 'https://hmzahiqball.github.io/meputrip-new/',
+  site_url text not null default 'https://meputrip.com/',
   site_name text not null default 'Mepu Trip Travel',
   default_title text not null default 'Mepu Trip Travel — Wisata Edukatif, Kunjungan Industri & Open Trip Indonesia',
   default_description text not null default 'Jelajahi wisata alam Pulau Jawa, paket open & private trip Indonesia, serta program kunjungan industri kampus dan sekolah bersama PT Mepu Trip Travel.',
@@ -65,3 +65,9 @@ $$;
 insert into public.seo_settings (id)
 values (true)
 on conflict (id) do nothing;
+
+-- Perbarui otomatis jika sebelumnya sempat tersimpan dengan URL GitHub Pages
+update public.seo_settings
+set site_url = 'https://meputrip.com/'
+where id = true
+  and site_url = 'https://hmzahiqball.github.io/meputrip-new/';
